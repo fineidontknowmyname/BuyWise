@@ -37,3 +37,7 @@ reverse-engineering/
 /backend/internal/app/journey_integration_test.go
 /backend/internal/modules/goals/journey_vectors_test.go
 /frontend/src/lib/savingScheduleVectors.json
+
+/frontend/src/lib/server/supportingFlows.spec.ts
+
+/backend/internal/app/supporting_flows_integration_test.go

@@ -166,6 +166,7 @@
 
 	// Document Ingestion Workflow State (Section 6)
 	let docFile = $state<File | null>(null);
+	let documentAI = $state(false);
 	let isUploadingDoc = $state(false);
 	let docUploadError = $state('');
 	let docPreview = $state<DocumentPreviewResult | null>(null);
@@ -274,6 +275,7 @@
 
 		const formData = new FormData();
 		formData.append('docFile', docFile);
+		if (documentAI) formData.set('allowAI', 'yes');
 
 		try {
 			const res = await fetch('?/uploadDocument', {
@@ -1202,7 +1204,7 @@
 			<!-- Stage 1: File Selection -->
 			<div class="drop-zone">
 				<UploadCloud size={40} class="text-accent mb-2" />
-				<h4 class="font-bold">Select Document to Ingest</h4>
+				<h4 class="font-bold">Choose a product document</h4>
 				<p class="text-xs text-muted mb-3">
 					Supports CSV, Excel (.xlsx, .xls), PDF, Word (.docx), and Invoice Images (.png, .jpg).
 				</p>
@@ -1210,7 +1212,7 @@
 				<input
 					type="file"
 					id="doc-file-input"
-					accept=".csv,.xlsx,.xls,.pdf,.docx,.doc,.png,.jpg,.jpeg,.webp"
+					accept=".csv,.xlsx,.xls,.pdf,.docx,.png,.jpg,.jpeg,.webp"
 					onchange={(e) => {
 						const files = e.currentTarget.files;
 						if (files && files[0]) docFile = files[0];
@@ -1229,6 +1231,14 @@
 				{/if}
 			</div>
 
+			<label class="document-ai"
+				><input type="checkbox" bind:checked={documentAI} disabled={isUploadingDoc} />Use AI for
+				scanned or unstructured documents</label
+			>
+			<p class="text-xs text-muted">
+				CSV and Excel stay local. When enabled, other document content may be sent to Groq for
+				reading.
+			</p>
 			<div class="modal-footer mt-4">
 				<button type="button" class="btn btn-secondary" onclick={() => (showDocUploadModal = false)}
 					>Cancel</button
@@ -1241,9 +1251,9 @@
 				>
 					{#if isUploadingDoc}
 						<Clock size={14} class="animate-spin" />
-						<span>Analyzing Document...</span>
+						<span>Reading document...</span>
 					{:else}
-						<span>Process & Preview</span>
+						<span>Read and preview</span>
 					{/if}
 				</button>
 			</div>
@@ -1330,9 +1340,7 @@
 								{#each docPreview.validRows.slice(0, 5) as row, idx (idx)}
 									<tr>
 										<td class="font-mono">{row.observedOn}</td>
-										<td class="font-mono tabular-nums text-accent"
-											>{formatRupees(row.pricePaise)}</td
-										>
+										<td class="font-mono tabular-nums text-accent">{row.priceFormatted}</td>
 										<td><span class="badge badge-secondary text-xs">{row.priceType}</span></td>
 										<td>{row.retailer || 'Document'}</td>
 									</tr>

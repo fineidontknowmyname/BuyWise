@@ -34,14 +34,16 @@ export function parseReviewedDetails(raw: unknown): DocumentProductDetails {
 				typeof value !== 'string' ||
 				value.length >
 					(key === 'notes'
-						? 10000
+						? 1000
 						: key.endsWith('Url') || key === 'url'
 							? 2000
 							: key === 'name'
 								? 200
-								: 500)
+								: 100)
 			)
-				throw new Error('A product field is invalid or too long.');
+				throw new Error(
+					`${documentProductLabels[key as keyof DocumentProductDetails]} is invalid or too long. Shorten it before saving.`
+				);
 			if ((key === 'url' || key === 'imageUrl') && value) {
 				let url: URL;
 				try {
@@ -65,7 +67,11 @@ export function parseReviewedDetails(raw: unknown): DocumentProductDetails {
 	return result as DocumentProductDetails;
 }
 
-export function reviewedProductPayload(product: Product, incoming: DocumentProductDetails) {
+export function reviewedProductPayload(
+	product: Product,
+	incoming: DocumentProductDetails,
+	priceSource = 'manual'
+) {
 	const current: DocumentProductDetails = {
 		...product,
 		availability: product.availability as DocumentProductDetails['availability']
@@ -97,9 +103,17 @@ export function reviewedProductPayload(product: Product, incoming: DocumentProdu
 		imageUrl: merged.imageUrl,
 		retailer: merged.retailer,
 		notes: merged.notes,
-		lastRetrievedAt: product.lastRetrievedAt,
+		lastRetrievedAt:
+			incoming.currentPricePaise !== undefined &&
+			incoming.currentPricePaise !== product.currentPricePaise
+				? null
+				: product.lastRetrievedAt,
 		warnings: product.warnings,
-		source: 'manual',
+		source:
+			incoming.currentPricePaise !== undefined &&
+			incoming.currentPricePaise !== product.currentPricePaise
+				? priceSource
+				: (product.source ?? 'manual'),
 		verificationStatus: 'manual_entry'
 	};
 }

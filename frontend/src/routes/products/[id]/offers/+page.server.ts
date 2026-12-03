@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { apiRequest, type Product, type Goal } from '#lib/server/api.js';
+import { apiRequest, type Product, type Goal, type PriceObservation } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { marketDate } from '#lib/dates.js';
 import { parseRupees } from '#lib/money.js';
@@ -80,9 +80,38 @@ export const load: PageServerLoad = async ({ params, fetch, url }) => {
 		? await apiRequest<History>(fetch, apiUrl(), base + '/' + selected + '/history')
 		: null;
 	if (history && !history.ok) error(history.status, history.error.message);
+	const savedPrices =
+		!history?.data?.observations.length &&
+		['imported', 'document_upload'].includes(result.data.product.source ?? '')
+			? await apiRequest<PriceObservation[]>(fetch, apiUrl(), path(params.id) + '/prices')
+			: null;
+	const saved = savedPrices?.ok
+		? [...savedPrices.data]
+				.filter(
+					(row) =>
+						row.currency === (result.data.product.currency || 'INR') &&
+						row.pricePaise === result.data.product.currentPricePaise
+				)
+				.sort(
+					(a, b) =>
+						b.observedOn.localeCompare(a.observedOn) || b.createdAt.localeCompare(a.createdAt)
+				)[0]
+		: null;
 	const goals = await apiRequest<Goal[]>(fetch, apiUrl(), '/goals');
 	return {
 		...result.data,
+		savedPrice: saved
+			? {
+					itemPaise: saved.pricePaise,
+					landedPaise: null,
+					observedOn: saved.observedOn,
+					source: saved.source,
+					sourceLabel: [saved.retailer, saved.sourceRef || saved.source]
+						.filter(Boolean)
+						.join(' · '),
+					currency: saved.currency
+				}
+			: null,
 		history: history?.data ?? null,
 		today: marketDate(),
 		goals: goals.ok
@@ -97,7 +126,8 @@ export const actions = {
 	uploadDocument: async ({ params, request, fetch }) => {
 		const product = await apiRequest<Product>(fetch, apiUrl(), path(params.id));
 		if (!product.ok) return fail(product.status, { error: product.error.message });
-		const upload = (await request.formData()).get('docFile');
+		const uploadForm = await request.formData();
+		const upload = uploadForm.get('docFile');
 		if (!(upload instanceof File) || !upload.size)
 			return fail(400, { error: 'Choose a product document.' });
 		if (upload.size > 10 * 1024 * 1024)
@@ -109,7 +139,8 @@ export const actions = {
 				upload.type,
 				'',
 				product.data.name,
-				fetch
+				fetch,
+				{ allowAI: uploadForm.get('allowAI') === 'yes' }
 			);
 			if (!preview.productDetails)
 				return fail(422, {
@@ -137,7 +168,7 @@ export const actions = {
 			return fail(400, { error: 'Select at least one product field.' });
 		const saved = await apiRequest<Product>(fetch, apiUrl(), path(params.id), {
 			method: 'PUT',
-			body: JSON.stringify(reviewedProductPayload(product.data, details))
+			body: JSON.stringify(reviewedProductPayload(product.data, details, 'document_upload'))
 		});
 		return saved.ok
 			? { notice: 'Product details saved.' }

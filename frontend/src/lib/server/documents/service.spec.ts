@@ -36,7 +36,8 @@ describe('Document Ingestion Processing', () => {
 	it('parses and previews CSV with alternative column headers and deduplicates dates', async () => {
 		const csvContent = `Recorded On,Offer Price,Seller,Remarks
 2026-10-01,₹29990,Amazon,Great Indian Festival
-2026-10-01,₹29490,Amazon,Flash deal (duplicate date)
+2026-10-01,₹29490,Amazon,Flash deal
+2026-10-01,₹29490,Amazon,Repeated flash deal
 2026-10-10,₹28990,Croma,Weekend offer
 invalid_date,₹25000,Retailer,Should fail
 2026-10-15,0,Retailer,Zero price should fail
@@ -52,11 +53,12 @@ invalid_date,₹25000,Retailer,Should fail
 		);
 
 		expect(preview.purpose).toBe('price_history');
-		expect(preview.validRows.length).toBe(2); // 2026-10-01 and 2026-10-10
+		expect(preview.validRows.length).toBe(3);
 		expect(preview.duplicateCount).toBe(1);
 		expect(preview.errorRows.length).toBe(2); // invalid_date and 0 price
 		expect(preview.validRows[0].pricePaise).toBe(2999000);
-		expect(preview.validRows[1].pricePaise).toBe(2899000);
+		expect(preview.validRows[1].pricePaise).toBe(2949000);
+		expect(preview.validRows[2].pricePaise).toBe(2899000);
 	});
 
 	it('throws an explicit error when AI OCR provider fails on an image upload', async () => {
@@ -68,7 +70,7 @@ invalid_date,₹25000,Retailer,Should fail
 			});
 		}) as unknown as typeof fetch;
 
-		const dummyImageBuffer = Buffer.from('fake-png-content');
+		const dummyImageBuffer = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
 
 		await expect(
 			processDocumentUpload(
@@ -77,12 +79,13 @@ invalid_date,₹25000,Retailer,Should fail
 				'image/png',
 				'goal-123',
 				'Sony WH-1000XM5',
-				mockFetch
+				mockFetch,
+				{ allowAI: true }
 			)
 		).rejects.toThrow(/AI OCR provider failed/i);
 	});
 
-	it('uses openai/gpt-oss-120b to interpret ambiguous headers and fails gracefully if AI unavailable', async () => {
+	it('asks for labelled CSV columns without sending ambiguous data to AI', async () => {
 		// CSV with totally ambiguous headers that deterministic heuristic cannot resolve
 		const ambiguousCsv = `Col_Alpha,Col_Beta,Col_Gamma
 val1,val2,val3
@@ -106,7 +109,7 @@ val1,val2,val3
 				'Sony WH-1000XM5',
 				mockFailingFetch
 			)
-		).rejects.toThrow(/AI column interpretation failed/i);
+		).rejects.toThrow(/Date and Price columns/i);
 	});
 
 	it('throws error when document is empty', async () => {

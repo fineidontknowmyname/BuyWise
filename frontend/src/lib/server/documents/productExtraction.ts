@@ -135,7 +135,11 @@ export function validateProductDetails(
 	return result;
 }
 
-export async function extractProductDetails(text: string, fetchFn: typeof fetch = fetch) {
+export async function extractProductDetails(
+	text: string,
+	fetchFn: typeof fetch = fetch,
+	allowAI = true
+) {
 	const input: Record<string, unknown> = {};
 	let structured: unknown;
 	try {
@@ -194,6 +198,7 @@ export async function extractProductDetails(text: string, fetchFn: typeof fetch 
 		(/\bmodel\b/i.test(text) && !details.model) ||
 		(/\bspecifications\b/i.test(text) && !details.specifications);
 	if (
+		allowAI &&
 		incomplete &&
 		/product\s*name|brand|model|specifications|warranty|listing|variant/i.test(text)
 	) {

@@ -99,10 +99,10 @@ func (s *Service) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *Service) AddPriceObservation(ctx context.Context, obs PriceObservation) (PriceObservation, error) {
-	if obs.PricePaise <= 0 {
+	if obs.PricePaise <= 0 || obs.PricePaise > 1000000000000 {
 		return PriceObservation{}, ErrInvalidPrice
 	}
-	if strings.TrimSpace(obs.ObservedOn) == "" {
+	if _, err := time.Parse(time.DateOnly, obs.ObservedOn); err != nil {
 		return PriceObservation{}, ErrInvalidDate
 	}
 	var empty uuid.UUID
@@ -151,7 +151,7 @@ func (s *Service) ImportPriceBatch(ctx context.Context, productID uuid.UUID, fil
 	now := s.now().UTC()
 
 	for _, obs := range observations {
-		if obs.PricePaise <= 0 || strings.TrimSpace(obs.ObservedOn) == "" {
+		if _, err := time.Parse(time.DateOnly, obs.ObservedOn); err != nil || obs.PricePaise <= 0 || obs.PricePaise > 1000000000000 {
 			errorCount++
 			continue
 		}

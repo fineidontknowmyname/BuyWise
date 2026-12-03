@@ -3,13 +3,18 @@ import { resolve } from '$app/paths';
 export const assistantQuestions = {
 	capacity: 'How much can I set aside each month?',
 	goal: 'How is my goal progressing?',
-	decision: 'Why did BuyWise make this purchase decision?',
+	decision: 'Do my savings cover this purchase at the saved price?',
 	price: 'What does the recorded price history show?',
 	budget: 'How is my monthly budget doing?'
 } as const;
 
 export type AssistantTopic = keyof typeof assistantQuestions;
-export type AssistantRequest = { topic: AssistantTopic; goalId?: string; productId?: string };
+export type AssistantRequest = {
+	useAI?: boolean;
+	topic: AssistantTopic;
+	goalId?: string;
+	productId?: string;
+};
 export type AssistantSource =
 	| { kind: 'profile' | 'budget' }
 	| { kind: 'goal' | 'plan' | 'decision' | 'product' | 'offers'; id: string };
@@ -24,7 +29,8 @@ export type AssistantAnswer = {
 };
 export async function askAssistant(
 	input:
-		AssistantRequest | { message: string; previous?: string; goalId?: string; productId?: string },
+		| AssistantRequest
+		| { message: string; previous?: string; useAI?: boolean; goalId?: string; productId?: string },
 	signal?: AbortSignal
 ): Promise<AssistantAnswer> {
 	const response = await fetch(resolve('/api/ai/chat'), {

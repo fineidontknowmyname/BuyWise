@@ -1,3 +1,4 @@
+import { marketDate } from '#lib/dates.js';
 import {
 	parseCSV,
 	parseExcel,
@@ -13,7 +14,8 @@ import {
 } from './aiMapper.js';
 import { extractProductDetails } from './productExtraction.js';
 import type { DocumentPreviewResult, ParsedPriceRow } from './types.js';
-import { formatRupees } from '#lib/money.js';
+import { formatRupees, parseRupees } from '#lib/money.js';
+import { expenseDate } from '#lib/expenseImport.js';
 
 export async function processDocumentUpload(
 	fileBuffer: Buffer,
@@ -21,14 +23,37 @@ export async function processDocumentUpload(
 	mimeType: string,
 	goalId: string,
 	goalProductName: string,
-	fetchFn: typeof fetch = fetch
+	fetchFn: typeof fetch = fetch,
+	options: { allowAI?: boolean } = {}
 ): Promise<DocumentPreviewResult> {
 	const ext = filename.split('.').pop()?.toLowerCase() || '';
+	const allowAI = options.allowAI === true;
+	if (!fileBuffer.length) throw new Error('The document has no readable text or data.');
+	if (fileBuffer.length > 10 * 1024 * 1024)
+		throw new Error('Choose a document smaller than 10 MB.');
+	if (!['csv', 'xlsx', 'xls', 'pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp'].includes(ext))
+		throw new Error('Use CSV, Excel, PDF, DOCX or a product image.');
+	if (ext === 'pdf' && fileBuffer.subarray(0, 5).toString() !== '%PDF-')
+		throw new Error('The file is not a valid PDF.');
+	if (['docx', 'xlsx'].includes(ext) && fileBuffer.subarray(0, 2).toString() !== 'PK')
+		throw new Error('The file does not match its document format.');
+	if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+		const valid =
+			ext === 'png'
+				? fileBuffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+				: ext === 'webp'
+					? fileBuffer.subarray(0, 4).toString() === 'RIFF' &&
+						fileBuffer.subarray(8, 12).toString() === 'WEBP'
+					: fileBuffer[0] === 255 && fileBuffer[1] === 216 && fileBuffer[2] === 255;
+		if (!valid) throw new Error('The file is not a valid product image.');
+		if (!allowAI)
+			throw new Error('Enable AI reading to extract an image, or use a text PDF or CSV.');
+	}
 
 	let fileType: DocumentPreviewResult['fileType'] = 'csv';
 	if (['xlsx', 'xls'].includes(ext)) fileType = 'xlsx';
 	else if (ext === 'pdf') fileType = 'pdf';
-	else if (['docx', 'doc'].includes(ext)) fileType = 'docx';
+	else if (ext === 'docx') fileType = 'docx';
 	else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) fileType = 'image';
 
 	// 1. Extract raw data according to format
@@ -41,6 +66,8 @@ export async function processDocumentUpload(
 	} else if (fileType === 'pdf') {
 		const pdfRes = await parsePDF(fileBuffer);
 		if (pdfRes.isScanned) {
+			if (!allowAI)
+				throw new Error('Enable AI reading for a scanned PDF, or use a text PDF or CSV.');
 			rawDoc = await parseScannedPdfWithOcr(fileBuffer, fetchFn);
 		} else {
 			rawDoc = {
@@ -60,15 +87,32 @@ export async function processDocumentUpload(
 	}
 
 	// 2. Detect column mappings & purpose
-	const extracted = await extractProductDetails(rawDoc.rawText, fetchFn);
+	const historyOnly =
+		['csv', 'xlsx'].includes(fileType) &&
+		rawDoc.headers.some((header) => /date|observed|recorded/i.test(header)) &&
+		!rawDoc.headers.some((header) => /product|brand|model|variant|specification/i.test(header));
+	const extracted = historyOnly
+		? { details: undefined, warnings: [] as string[] }
+		: await extractProductDetails(
+				rawDoc.rawText,
+				fetchFn,
+				allowAI && !['csv', 'xlsx'].includes(fileType)
+			);
+
 	let mappingResult: ColumnMappingResult = { purpose: 'specifications' };
-	if (rawDoc.headers.length) {
+	if (
+		(!extracted.details ||
+			rawDoc.headers.some((header) => /date|observed|recorded/i.test(header))) &&
+		rawDoc.headers.length &&
+		rawDoc.rows.some((row) => Object.values(row).some(Boolean))
+	) {
 		try {
 			mappingResult = await detectColumnMappings(
 				rawDoc.headers,
 				rawDoc.rows,
 				rawDoc.rawText,
-				fetchFn
+				fetchFn,
+				allowAI && !['csv', 'xlsx'].includes(fileType)
 			);
 		} catch (err) {
 			if (!extracted.details) throw err;
@@ -110,18 +154,12 @@ export async function processDocumentUpload(
 
 		// Normalize Date
 		const normalizedDate = normalizeDateString(rawDate);
-		if (!normalizedDate) {
+		if (!normalizedDate || normalizedDate > marketDate()) {
 			errorRows.push({
 				line: lineNum,
 				raw: JSON.stringify(row),
-				error: `Invalid date format: "${rawDate}"`
+				error: `Use a valid observation date on or before today: "${rawDate}"`
 			});
-			continue;
-		}
-
-		// Check for duplicate date within the same document
-		if (seenDates.has(normalizedDate)) {
-			duplicateCount++;
 			continue;
 		}
 
@@ -136,12 +174,20 @@ export async function processDocumentUpload(
 			continue;
 		}
 
-		seenDates.add(normalizedDate);
-
-		// Currency detection
-		if (rawPrice.includes('$') || rawPrice.includes('USD')) detectedCurrency = 'USD';
-		else if (rawPrice.includes('€') || rawPrice.includes('EUR')) detectedCurrency = 'EUR';
-		else if (rawPrice.includes('£') || rawPrice.includes('GBP')) detectedCurrency = 'GBP';
+		const currency = /(?:USD|\$)/i.test(rawPrice)
+			? 'USD'
+			: /(?:EUR|€)/i.test(rawPrice)
+				? 'EUR'
+				: /(?:GBP|£)/i.test(rawPrice)
+					? 'GBP'
+					: 'INR';
+		const duplicateKey = `${normalizedDate}|${rawRetailer.trim().toLowerCase()}|${currency}|${parsedPrice}`;
+		if (seenDates.has(duplicateKey)) {
+			duplicateCount++;
+			continue;
+		}
+		seenDates.add(duplicateKey);
+		detectedCurrency = currency;
 
 		// Price type
 		let priceType: ParsedPriceRow['priceType'] = 'regular';
@@ -156,8 +202,13 @@ export async function processDocumentUpload(
 			line: lineNum,
 			observedOn: normalizedDate,
 			pricePaise: parsedPrice,
-			priceFormatted: formatRupees(parsedPrice),
-			currency: detectedCurrency,
+			priceFormatted:
+				currency === 'INR'
+					? formatRupees(parsedPrice)
+					: new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(
+							parsedPrice / 100
+						),
+			currency,
 			priceType,
 			retailer: rawRetailer.trim(),
 			source: rawRetailer.trim() || 'document_upload',
@@ -210,50 +261,17 @@ export async function processDocumentUpload(
 }
 
 export function normalizeDateString(raw: string): string | null {
-	if (!raw) return null;
 	const clean = raw.trim();
-
-	// YYYY-MM-DD
-	if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-		return clean;
-	}
-
-	// YYYY/MM/DD or YYYY.MM.DD
-	const isoMatch = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-	if (isoMatch) {
-		const y = isoMatch[1];
-		const m = isoMatch[2].padStart(2, '0');
-		const d = isoMatch[3].padStart(2, '0');
-		return `${y}-${m}-${d}`;
-	}
-
-	// DD/MM/YYYY or DD-MM-YYYY
-	const dmyMatch = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-	if (dmyMatch) {
-		const d = dmyMatch[1].padStart(2, '0');
-		const m = dmyMatch[2].padStart(2, '0');
-		const y = dmyMatch[3];
-		return `${y}-${m}-${d}`;
-	}
-
-	// Native Date parse fallback
-	const timestamp = Date.parse(clean);
-	if (!isNaN(timestamp)) {
-		const dt = new Date(timestamp);
-		return dt.toISOString().split('T')[0];
-	}
-
-	return null;
+	const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(clean);
+	const value = iso ? `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}` : clean;
+	return expenseDate(value, 'DMY') || null;
 }
 
 export function normalizePricePaise(raw: string): number | null {
-	if (!raw) return null;
-	// Cleanly remove currency prefixes (Rs., INR, USD, EUR, etc.), symbols, and commas
-	let clean = raw.replace(/^(?:rs\.?|inr|usd|eur|gbp)\s*/i, '').trim();
-	clean = clean.replace(/[₹$€£,\s]/g, '').trim();
-	const num = parseFloat(clean);
-	if (isNaN(num) || num <= 0) {
-		return null;
-	}
-	return Math.round(num * 100);
+	const clean = raw
+		.trim()
+		.replace(/^(?:rs\.?|inr|usd|eur|gbp)\s*/i, '')
+		.replace(/^[₹$€£]\s*/, '');
+	const amount = parseRupees(clean);
+	return amount && amount > 0 ? amount : null;
 }

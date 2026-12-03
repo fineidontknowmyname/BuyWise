@@ -250,15 +250,7 @@ func (s *Store) AddPriceObservation(ctx context.Context, obs PriceObservation) e
 			$1::uuid, $2::uuid, $3::uuid, $4, $5, $6,
 			$7::date, $8, $9, $10, $11,
 			$12, $13::uuid, $14
-		) ON CONFLICT (product_id, observed_on) DO UPDATE SET
-			price_paise = EXCLUDED.price_paise,
-			currency = EXCLUDED.currency,
-			price_type = EXCLUDED.price_type,
-			retailer = EXCLUDED.retailer,
-			source = EXCLUDED.source,
-			provenance = EXCLUDED.provenance,
-			source_ref = EXCLUDED.source_ref,
-			notes = EXCLUDED.notes`,
+		) ON CONFLICT (product_id, observed_on, retailer, currency, price_paise) DO NOTHING`,
 		obs.ID.String(), obs.ProductID.String(), goalID, obs.PricePaise, obs.Currency, obs.PriceType,
 		obs.ObservedOn, obs.Retailer, obs.Source, obs.Provenance, obs.SourceRef,
 		obs.Notes, batchID, obs.CreatedAt,
@@ -270,11 +262,11 @@ func (s *Store) AddPriceObservation(ctx context.Context, obs PriceObservation) e
 	// Update current_price_paise if this observation is the latest
 	_, _ = database.Scoped(ctx, s.pool).Exec(ctx,
 		`UPDATE pricing.products p SET
-			current_price_paise = (
+			current_price_paise = COALESCE((
 				SELECT price_paise FROM pricing.price_observations
-				WHERE product_id = p.id ORDER BY observed_on DESC, id DESC LIMIT 1
-			),
-			updated_at = NOW()
+				WHERE product_id = p.id AND currency = p.currency ORDER BY observed_on DESC, created_at DESC, id DESC LIMIT 1
+			), p.current_price_paise),
+			source = 'imported', last_retrieved_at = NULL, updated_at = NOW()
 		WHERE p.id = $1::uuid`,
 		obs.ProductID.String(),
 	)
@@ -406,7 +398,7 @@ func (s *Store) ImportPriceBatch(ctx context.Context, batch ImportBatch, observa
 				$1::uuid, $2::uuid, $3::uuid, $4, $5, $6,
 				$7::date, $8, $9, $10, $11,
 				$12, $13::uuid, $14
-			) ON CONFLICT (product_id, observed_on) DO NOTHING`,
+			) ON CONFLICT (product_id, observed_on, retailer, currency, price_paise) DO NOTHING`,
 			obs.ID.String(), batch.ProductID.String(), goalID, obs.PricePaise, curr, pType,
 			obs.ObservedOn, obs.Retailer, obs.Source, obs.Provenance, obs.SourceRef,
 			obs.Notes, batchIDStr, obs.CreatedAt,
@@ -439,9 +431,9 @@ func (s *Store) ImportPriceBatch(ctx context.Context, batch ImportBatch, observa
 		`UPDATE pricing.products p SET
 			current_price_paise = COALESCE((
 				SELECT price_paise FROM pricing.price_observations
-				WHERE product_id = p.id ORDER BY observed_on DESC, id DESC LIMIT 1
+				WHERE product_id = p.id AND currency = p.currency ORDER BY observed_on DESC, created_at DESC, id DESC LIMIT 1
 			), p.current_price_paise),
-			updated_at = NOW()
+			source = 'imported', last_retrieved_at = NULL, updated_at = NOW()
 		WHERE p.id = $1::uuid`,
 		batch.ProductID.String(),
 	)
@@ -468,12 +460,12 @@ func (s *Store) GetProductStats(ctx context.Context, productID uuid.UUID) (Produ
 			COALESCE(MAX(observed_on)::text, ''),
 			COALESCE((
 				SELECT price_paise FROM pricing.price_observations
-				WHERE product_id = $1::uuid
+				WHERE product_id = $1::uuid AND currency=$2
 				ORDER BY observed_on DESC, id DESC LIMIT 1
 			), 0)
 		FROM pricing.price_observations
-		WHERE product_id = $1::uuid`,
-		productID.String(),
+		WHERE product_id = $1::uuid AND currency=$2`,
+		productID.String(), prod.Currency,
 	)
 
 	stats := ProductStats{

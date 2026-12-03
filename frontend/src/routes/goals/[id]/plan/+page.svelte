@@ -46,6 +46,7 @@
 			<h1>{data.plan.goal.name}</h1>
 			<p class="wb-muted">Your saved plan, contributions and purchase timeline.</p>
 		</div>
+		<a class="btn btn-secondary" href="{resolve('/ai')}?goal={data.id}">Ask about this goal</a>
 		<span class="wb-badge accent"
 			>{states[data.plan.projection.state] ?? data.plan.projection.state}</span
 		>

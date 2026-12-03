@@ -114,6 +114,14 @@
 					disabled={busy}
 				/></label
 			>
+			<label class="wb-check"
+				><input type="checkbox" name="allowAI" value="yes" disabled={busy} />Use AI for scanned or
+				unstructured documents</label
+			>
+			<p class="wb-muted">
+				CSV and Excel stay local. When enabled, other document content may be sent to Groq for
+				reading.
+			</p>
 			<button class="btn btn-secondary" disabled={busy}
 				>{busy ? 'Working…' : 'Read document'}</button
 			>

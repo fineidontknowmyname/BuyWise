@@ -1,11 +1,12 @@
 {
 	"schemaVersion": 1,
-	"minimumMigrationCount": 21,
+	"minimumMigrationCount": 22,
 	"requiredMigrations": [
 		"0018_expense_imports.sql",
 		"0019_savings_workflow.sql",
 		"0020_explicit_savings.sql",
-		"0021_journey_operations.sql"
+		"0021_journey_operations.sql",
+		"0022_price_observation_identity.sql"
 	],
 	"databaseEnvironment": [
 		"DATABASE_URL_TEST",
@@ -43,7 +44,9 @@
 		"Docs/verification/prepare-phase2-web.mjs",
 		"backend/internal/app/journey_integration_test.go",
 		"backend/internal/modules/goals/journey_vectors_test.go",
-		"frontend/src/lib/savingScheduleVectors.json"
+		"frontend/src/lib/savingScheduleVectors.json",
+		"frontend/src/lib/server/supportingFlows.spec.ts",
+		"backend/internal/app/supporting_flows_integration_test.go"
 	],
 	"requiredBackendTests": [
 		"TestIdentityIsolation",
@@ -57,7 +60,8 @@
 		"TestProductDetailsAuthenticatedPersistence",
 		"TestAnchoredSavingSchedule",
 		"TestPurchaseJourneyIntegration",
-		"TestSavingScheduleVectors"
+		"TestSavingScheduleVectors",
+		"TestSupportingFlowsIntegration"
 	],
 	"optionalLiveTests": ["TestLiveProductRetrieval"]
 }

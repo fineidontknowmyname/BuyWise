@@ -15,7 +15,8 @@ export async function detectColumnMappings(
 	headers: string[],
 	sampleRows: Array<Record<string, string>>,
 	rawText: string,
-	fetchFn: typeof fetch = fetch
+	fetchFn: typeof fetch = fetch,
+	allowAI = true
 ): Promise<ColumnMappingResult> {
 	// 1. Deterministic heuristic mapping
 	let dateCol: string | undefined;
@@ -54,6 +55,10 @@ export async function detectColumnMappings(
 		};
 	}
 
+	if (!allowAI)
+		throw new Error(
+			'Use labelled product fields or Date and Price columns. Enable AI reading for an unstructured document.'
+		);
 	// 2. AI-assisted mapping with openai/gpt-oss-120b when ambiguous
 	if (headers.length > 0) {
 		const prompt = `Given these table headers: ${JSON.stringify(headers)}

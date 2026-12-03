@@ -14,7 +14,7 @@ import {
 } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { processDocumentUpload } from '#lib/server/documents/service.js';
-import { reviewedProductPayload } from '#lib/server/documents/productSave.js';
+import { reviewedProductPayload, parseReviewedDetails } from '#lib/server/documents/productSave.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch, params }) => {
@@ -271,6 +271,28 @@ export const actions: Actions = {
 			return fail(400, { error: 'Product name is required.' });
 		}
 
+		try {
+			parseReviewedDetails({
+				name,
+				brand,
+				model,
+				variant,
+				retailer,
+				url,
+				imageUrl,
+				notes,
+				availability,
+				currency,
+				specifications,
+				currentPricePaise,
+				originalPricePaise
+			});
+		} catch (err) {
+			return fail(400, {
+				error: err instanceof Error ? err.message : 'Review the product fields.'
+			});
+		}
+
 		let targetProdId = productId;
 
 		if (!targetProdId) {
@@ -420,7 +442,8 @@ export const actions: Actions = {
 				file.type,
 				goalId,
 				goalName,
-				fetch
+				fetch,
+				{ allowAI: form.get('allowAI') === 'yes' }
 			);
 
 			if (preview.validRows.length === 0 && !preview.productDetails) {
@@ -475,6 +498,7 @@ export const actions: Actions = {
 			source?: string;
 			retailer?: string;
 			notes?: string;
+			currency?: string;
 		}>;
 		try {
 			rows = JSON.parse(rowsJson);
@@ -482,12 +506,34 @@ export const actions: Actions = {
 			return fail(400, { error: 'Invalid rows payload.' });
 		}
 
+		if (
+			!Array.isArray(rows) ||
+			rows.length > 5000 ||
+			rows.some(
+				(row) =>
+					!row ||
+					!Number.isSafeInteger(row.pricePaise) ||
+					row.pricePaise <= 0 ||
+					row.pricePaise > 1000000000000 ||
+					!/^\d{4}-\d{2}-\d{2}$/.test(row.observedOn)
+			)
+		)
+			return fail(400, { error: 'Review the dated price rows before importing.' });
+		if (rows.some((row) => row.currency && row.currency !== 'INR'))
+			return fail(400, {
+				error:
+					'This goal uses INR. Import product details separately; foreign price history cannot be converted automatically.'
+			});
 		if (rows.length === 0) {
 			return fail(400, { error: 'No observations to import.' });
 		}
 
 		const base = apiUrl();
 
+		const linkedGoal = await apiRequest<Goal>(fetch, base, `/goals/${goalId}`);
+		if (!linkedGoal.ok) return fail(linkedGoal.status, { error: linkedGoal.error.message });
+		if (productId !== (linkedGoal.data.productId || ''))
+			return fail(409, { error: 'The linked product changed. Reload before importing.' });
 		let targetProdId = productId;
 		if (!targetProdId) {
 			// Create a tracked product if not already attached
@@ -504,7 +550,7 @@ export const actions: Actions = {
 					imageUrl: '',
 					retailer: rows[0].retailer || 'Document Import',
 					source: 'document_upload',
-					verificationStatus: 'verified'
+					verificationStatus: 'manual_entry'
 				})
 			});
 			if (!prodRes.ok) {
@@ -534,7 +580,13 @@ export const actions: Actions = {
 				observations: rows.map((r) => ({
 					pricePaise: r.pricePaise,
 					observedOn: r.observedOn,
-					source: r.source || r.retailer || 'document_upload'
+					source: 'document_upload',
+					provenance: 'imported',
+					currency: 'INR',
+					retailer: r.retailer || '',
+					sourceRef: filename.slice(0, 2000),
+					notes: (r.notes || '').slice(0, 1000),
+					goalId
 				}))
 			})
 		});

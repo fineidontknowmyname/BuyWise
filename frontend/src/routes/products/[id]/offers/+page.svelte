@@ -7,6 +7,7 @@
 	import ProductDocumentImport from '#lib/components/ProductDocumentImport.svelte';
 	import { priceRefreshStatus } from '#lib/priceRefresh.js';
 	import { formatRupees } from '#lib/money.js';
+	import { productPriceSummary } from '#lib/productPrice.js';
 	import type { PriceObservation } from '#lib/server/api.js';
 	import type { PageProps } from './$types';
 
@@ -15,6 +16,7 @@
 	let detailsLoading = $state(false);
 	const refreshStatus = $derived(priceRefreshStatus(data.history?.refresh));
 	const latestPrice = $derived(data.history?.observations[0]);
+	const priceSummary = $derived(productPriceSummary(data.product, latestPrice ?? data.savedPrice));
 	const refreshing = $derived(
 		data.history?.refresh?.state === 'queued' || data.history?.refresh?.state === 'running'
 	);
@@ -106,23 +108,22 @@
 						onerror={(e) => ((e.currentTarget as HTMLImageElement).hidden = true)}
 					/>{/if}
 				<div class="price-copy">
-					<p class="wb-eyebrow">{latestPrice ? 'Latest item price' : 'Saved item price'}</p>
+					<p class="wb-eyebrow">{priceSummary.basis}</p>
 					<p class="wb-amount">
-						{latestPrice
-							? formatRupees(latestPrice.itemPaise)
-							: data.product.currentPricePaise > 0
-								? formatRupees(data.product.currentPricePaise)
-								: 'Not available'}
+						{priceSummary.amountPaise === null
+							? 'Not available'
+							: formatRupees(priceSummary.amountPaise)}
 					</p>
+					<p class="wb-muted">{priceSummary.source} · {priceSummary.date ?? 'Date not recorded'}</p>
 					<p class="wb-muted">
 						{latestPrice
-							? (data.history?.offer.retailer ?? '') +
-								' · ' +
-								(latestPrice.observedAt ? stamp(latestPrice.observedAt) : latestPrice.observedOn)
-							: data.product.currentPricePaise > 0
-								? 'Saved product details · not a live quote'
-								: 'Check the retailer or import a product document.'}
+							? 'Check the retailer for the current price.'
+							: 'Saved information, not a live quote.'}
 					</p>
+					{#if priceSummary.checkoutPaise !== null}<p class="wb-muted">
+							Checkout total: {formatRupees(priceSummary.checkoutPaise)}
+						</p>{/if}
+
 					{#if latestPrice}<span class="wb-badge"
 							>{data.history?.freshness === 'stale'
 								? 'Needs a fresh check'

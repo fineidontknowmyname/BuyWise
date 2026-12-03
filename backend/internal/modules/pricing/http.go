@@ -288,6 +288,11 @@ func (h *Handler) addPriceObservation(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusBadRequest, "invalid_price", "Price must be greater than zero.")
 		return
 	}
+	if errors.Is(err, ErrInvalidDate) {
+		httpjson.WriteError(w, 400, "invalid_date", "Choose a valid observation date.")
+		return
+	}
+
 	if err != nil {
 		h.logger.Error("add observation failed", "error", err)
 		httpjson.WriteError(w, http.StatusInternalServerError, "internal_error", "Failed to record observation.")

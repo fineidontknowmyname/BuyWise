@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import {
 		Sparkles,
 		ArrowUp,
@@ -35,8 +35,9 @@
 		price: { title: 'Product prices', detail: 'How does this price compare?', icon: ShoppingBag },
 		budget: { title: 'My spending', detail: 'Where is my money going?', icon: ChartNoAxesCombined }
 	};
-	let topic = $state<AssistantTopic>('capacity');
-	let recordId = $state('');
+	let topic = $state<AssistantTopic>(untrack(() => (data.goalId ? 'goal' : 'capacity')));
+	let recordId = $state(untrack(() => data.goalId));
+	let useAI = $state(false);
 	let message = $state('');
 	let pending = $state(false);
 	let failure = $state('');
@@ -73,21 +74,30 @@
 		pending = true;
 		failure = '';
 		try {
-			const answer = await askAssistant(
-				freeText
-					? {
-							message: text,
-							previous: history[0]?.question,
-							goalId: goal && 'id' in goal ? goal.id : undefined,
-							productId: product && 'id' in product ? product.id : undefined
-						}
-					: selected === 'price'
-						? { topic: selected, productId: recordId }
-						: needsRecord
-							? { topic: selected, goalId: recordId }
-							: { topic: selected },
-				controller.signal
-			);
+			const input = freeText
+				? {
+						message: text,
+						previous: history[0]?.question,
+						goalId:
+							needsRecord && topic !== 'price' && recordId
+								? recordId
+								: goal && 'id' in goal
+									? goal.id
+									: undefined,
+						productId:
+							topic === 'price' && recordId
+								? recordId
+								: product && 'id' in product
+									? product.id
+									: undefined
+					}
+				: selected === 'price'
+					? { topic: selected, productId: recordId }
+					: needsRecord
+						? { topic: selected, goalId: recordId }
+						: { topic: selected };
+			const answer = await askAssistant({ ...input, useAI }, controller.signal);
+
 			if (!controller.signal.aborted) {
 				history = [
 					{
@@ -133,6 +143,17 @@
 				<p>Ask about your savings, spending or next purchase.</p>
 			</div>
 		</div>
+		<details class="assistant-options">
+			<summary>AI assistance (optional)</summary>
+			<label
+				><input type="checkbox" bind:checked={useAI} disabled={pending} />Use Groq to interpret my
+				question and order the explanation.</label
+			>
+			<p>
+				Your question and relevant explanation points are sent only when enabled. Answers use
+				BuyWise calculations; changes are made through the linked forms.
+			</p>
+		</details>
 		<form class="question-form" onsubmit={(event) => explain(event, true)}>
 			<label class="sr-only" for="assistant-message">Your question</label>
 			<textarea
@@ -244,6 +265,20 @@
 </div>
 
 <style>
+	.assistant-options {
+		font-size: var(--text-small);
+		color: var(--foreground-secondary);
+	}
+	.assistant-options summary {
+		cursor: pointer;
+		margin-bottom: 8px;
+	}
+	.assistant-options label {
+		display: flex;
+		gap: 8px;
+		align-items: start;
+	}
+
 	.assistant-page {
 		width: 100%;
 		max-width: 1100px;

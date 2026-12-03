@@ -1,3 +1,4 @@
+import { parseTable } from '#lib/csv.js';
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
 import { callGroq, VISION_MODEL } from '../ai/groqClient.js';
@@ -15,58 +16,33 @@ export interface PDFExtractionResult {
 	rows: Array<Record<string, string>>;
 }
 
+function tableDocument(
+	headers: string[],
+	rows: Array<Record<string, string>>
+): RawExtractedDocument {
+	if (rows.length > 5000 || headers.length > 100)
+		throw new Error('Import up to 5,000 rows and 100 columns.');
+	const label = (value: string) => value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
+	const pairs = headers.length === 2 && /^(?:field|information|attribute|key)$/i.test(headers[0]);
+	const rawText = rows
+		.map((row) =>
+			pairs
+				? `${label(row[headers[0]])}: ${row[headers[1]]}`
+				: headers
+						.filter((header) => row[header])
+						.map((header) => `${label(header)}: ${row[header]}`)
+						.join('\n')
+		)
+		.join('\n');
+	if (rawText.length > 500000)
+		throw new Error('This document contains too much text. Import a smaller file.');
+	return { rawText, headers, rows };
+}
+
 export function parseCSV(content: string): RawExtractedDocument {
-	const lines = content
-		.split(/\r?\n/)
-		.map((l) => l.trim())
-		.filter((l) => l.length > 0);
-
-	if (lines.length === 0) {
-		return { rawText: content, headers: [], rows: [] };
-	}
-
-	// Detect delimiter: comma, semicolon, tab
-	const firstLine = lines[0];
-	let delimiter = ',';
-	if (firstLine.includes('\t')) delimiter = '\t';
-	else if (firstLine.includes(';') && !firstLine.includes(',')) delimiter = ';';
-
-	const splitRow = (row: string) => {
-		const out: string[] = [];
-		let current = '';
-		let inQuotes = false;
-		for (let i = 0; i < row.length; i++) {
-			const c = row[i];
-			if (c === '"') {
-				inQuotes = !inQuotes;
-			} else if (c === delimiter && !inQuotes) {
-				out.push(current.trim().replace(/^["']|["']$/g, ''));
-				current = '';
-			} else {
-				current += c;
-			}
-		}
-		out.push(current.trim().replace(/^["']|["']$/g, ''));
-		return out;
-	};
-
-	const headers = splitRow(lines[0]);
-	const rows: Array<Record<string, string>> = [];
-
-	for (let i = 1; i < lines.length; i++) {
-		const vals = splitRow(lines[i]);
-		const rowObj: Record<string, string> = {};
-		for (let j = 0; j < headers.length; j++) {
-			rowObj[headers[j]] = vals[j] || '';
-		}
-		rows.push(rowObj);
-	}
-
-	return {
-		rawText: content,
-		headers,
-		rows
-	};
+	if (!content.trim()) return { rawText: '', headers: [], rows: [] };
+	const { headers, rows } = parseTable(content, 5000);
+	return tableDocument(headers, rows);
 }
 
 export function parseExcel(buffer: Buffer): RawExtractedDocument {
@@ -94,25 +70,19 @@ export function parseExcel(buffer: Buffer): RawExtractedDocument {
 		return stringRow;
 	});
 
-	const rawText = rows
-		.map((r) => Object.values(r).join(' '))
-		.join('\n')
-		.slice(0, 10000);
-
-	return {
-		rawText,
-		headers,
-		rows
-	};
+	return tableDocument(headers, rows);
 }
 
 export async function parsePDF(buffer: Buffer): Promise<PDFExtractionResult> {
 	let rawText: string;
 	try {
 		const { PDFParse } = await import('pdf-parse');
-		const parser = new PDFParse({ data: new Uint8Array(buffer) });
+		const parser = new PDFParse({ data: new Uint8Array(buffer), isEvalSupported: false });
 		try {
+			const info = await parser.getInfo();
+			if (info.total > 30) throw new Error('Import a PDF with no more than 30 pages.');
 			const data = await parser.getText();
+			if ((data.text ?? '').length > 500000) throw new Error('This PDF contains too much text.');
 			rawText = (data.text || '').trim();
 		} finally {
 			await parser.destroy();
@@ -147,6 +117,7 @@ export async function parseDocx(buffer: Buffer): Promise<RawExtractedDocument> {
 	try {
 		const result = await mammoth.extractRawText({ buffer });
 		const rawText = (result.value || '').trim();
+		if (rawText.length > 500000) throw new Error('This document contains too much text.');
 		return parseTextLinesToTable(rawText);
 	} catch (e: unknown) {
 		throw new Error(
@@ -209,7 +180,9 @@ Output strictly valid JSON with this schema:
 			fetchFn,
 			model: VISION_MODEL,
 			jsonMode: true,
-			temperature: 0.1
+			temperature: 0,
+			quiet: true,
+			signal: AbortSignal.timeout(20000)
 		}
 	);
 
@@ -252,52 +225,30 @@ Output strictly valid JSON with this schema:
 	};
 }
 
-export function extractImageFromPdf(buffer: Buffer): { buffer: Buffer; mimeType: string } | null {
-	// Look for JPEG SOI (0xFF, 0xD8, 0xFF) and EOI (0xFF, 0xD9)
-	const jpegHeader = Buffer.from([0xff, 0xd8, 0xff]);
-	const jpegTrailer = Buffer.from([0xff, 0xd9]);
-
-	const startIdx = buffer.indexOf(jpegHeader);
-	if (startIdx !== -1) {
-		const endIdx = buffer.indexOf(jpegTrailer, startIdx + 3);
-		if (endIdx !== -1 && endIdx > startIdx) {
-			const jpegBuf = buffer.subarray(startIdx, endIdx + 2);
-			if (jpegBuf.length > 500) {
-				return { buffer: jpegBuf, mimeType: 'image/jpeg' };
-			}
-		}
-	}
-
-	// Look for PNG signature (0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-	const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-	const pngIend = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
-
-	const pngStart = buffer.indexOf(pngHeader);
-	if (pngStart !== -1) {
-		const pngEnd = buffer.indexOf(pngIend, pngStart + 8);
-		if (pngEnd !== -1) {
-			const pngBuf = buffer.subarray(pngStart, pngEnd + 8);
-			if (pngBuf.length > 500) {
-				return { buffer: pngBuf, mimeType: 'image/png' };
-			}
-		}
-	}
-
-	return null;
-}
-
 export async function parseScannedPdfWithOcr(
 	buffer: Buffer,
 	fetchFn: typeof fetch = fetch
 ): Promise<RawExtractedDocument> {
-	const extracted = extractImageFromPdf(buffer);
-	if (!extracted) {
-		throw new Error(
-			'This PDF appears to be a scanned document without a selectable text layer. Please upload the document directly as an image (PNG or JPEG) or provide a text-based PDF.'
+	const { PDFParse } = await import('pdf-parse');
+	const parser = new PDFParse({ data: new Uint8Array(buffer), isEvalSupported: false });
+	try {
+		const info = await parser.getInfo();
+		if (info.total !== 1) throw new Error('Use a text PDF or upload each scanned page separately.');
+		const screenshot = await parser.getScreenshot({
+			desiredWidth: 1200,
+			imageDataUrl: true,
+			imageBuffer: false
+		});
+		const dataUrl = screenshot.pages[0]?.dataUrl;
+		if (!dataUrl) throw new Error('This scanned page could not be read. Upload an image instead.');
+		return await parseImageWithVision(
+			Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'),
+			'image/png',
+			fetchFn
 		);
+	} finally {
+		await parser.destroy();
 	}
-
-	return parseImageWithVision(extracted.buffer, extracted.mimeType, fetchFn);
 }
 
 function parseTextLinesToTable(text: string): RawExtractedDocument {

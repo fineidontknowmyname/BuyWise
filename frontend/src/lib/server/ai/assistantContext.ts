@@ -1,3 +1,4 @@
+import type { MoneyPlan } from '#lib/moneyPlan.js';
 import type { AssistantAnswer, AssistantRequest } from '#lib/assistant.js';
 import { currentMonth } from '#lib/dates.js';
 import { formatRupees } from '#lib/money.js';
@@ -23,17 +24,6 @@ export class AssistantDataError extends Error {
 	}
 }
 
-type Capacity = {
-	profile: { revision: number };
-	capacity: {
-		fixedIncomePaise: number;
-		countedVariablePaise: number;
-		committedPaise: number;
-		discretionaryPaise: number;
-		bufferPaise: number;
-		safeSavingsPaise: number;
-	};
-};
 type Plan = {
 	fundedPaise: number;
 	profileReady: boolean;
@@ -73,32 +63,32 @@ export async function assistantContext(
 	}
 	switch (request.topic) {
 		case 'capacity': {
-			const { profile, capacity } = await read<Capacity>('/financial-profile');
-			const ready = profile.revision > 0;
+			const plan = await read<MoneyPlan>('/money-plan');
 			return {
-				title: 'Monthly saving capacity',
+				title: 'Your monthly savings',
 				sources: [{ kind: 'profile' }],
-				complete: ready,
-				facts: ready
+				complete: plan.configured,
+				facts: plan.configured
 					? [
-							fact('Safe monthly savings', money(capacity.safeSavingsPaise)),
-							fact('Fixed monthly income', money(capacity.fixedIncomePaise)),
-							fact('Counted variable income', money(capacity.countedVariablePaise)),
-							fact('Committed outflows', money(capacity.committedPaise)),
-							fact('Planned discretionary spending', money(capacity.discretionaryPaise)),
-							fact('Operating buffer', money(capacity.bufferPaise))
+							fact('Monthly income', money(plan.incomePaise)),
+							fact('Fixed spending', money(plan.fixedPaise)),
+							fact('Flexible spending', money(plan.flexiblePaise)),
+							fact('Planned monthly savings', money(plan.monthlySavingsPaise)),
+							fact('Other goal commitments', money(plan.plannedGoalsPaise)),
+							fact('Left for a new goal', money(plan.unassignedMonthlyPaise)),
+							fact('Savings available now', money(plan.savingsNowPaise))
 						]
 					: [],
-				points: ready
-					? [
-							capacity.safeSavingsPaise > 0
-								? 'This is the amount the saved profile leaves for monthly saving after planned outflows and the operating buffer.'
-								: 'The saved profile leaves no room for monthly saving after planned outflows and the operating buffer.',
-							'BuyWise counts only the portion of variable income configured in the financial profile.',
-							'This is a monthly estimate based on the saved profile. Account balances are tracked separately.'
-						]
+				points: !plan.configured
+					? ['Add income and planned spending in My Money to calculate monthly savings.']
 					: [
-							'Save a financial profile to see an estimate based on your income and planned outflows.'
+							plan.monthlyShortfallPaise > 0
+								? `Planned spending exceeds income by ${money(plan.monthlyShortfallPaise)} per month.`
+								: `${money(plan.incomePaise)} income minus ${money(plan.fixedPaise)} fixed and ${money(plan.flexiblePaise)} flexible spending leaves ${money(plan.monthlySavingsPaise)} per month.`,
+							plan.monthlyOvercommittedPaise > 0
+								? `Existing goal plans exceed monthly savings by ${money(plan.monthlyOvercommittedPaise)}. Review their contributions.`
+								: `${money(plan.unassignedMonthlyPaise)} per month remains after existing goal plans.`,
+							'The monthly plan is a forecast. Progress increases only when you record actual savings.'
 						]
 			};
 		}
@@ -150,7 +140,7 @@ export async function assistantContext(
 					fact('Priority', goal.priority ?? 'Unset'),
 					fact('Target date', goal.targetDate ?? 'Unset'),
 					fact('Target', goal.targetPricePaise ? money(goal.targetPricePaise) : 'Unset'),
-					fact('Total earmarked contributions', money(plan.fundedPaise)),
+					fact('Assigned savings', money(plan.fundedPaise)),
 					...(active
 						? [
 								fact('Remaining toward target', money(plan.projection.remainingPaise)),
@@ -160,7 +150,12 @@ export async function assistantContext(
 										? money(plan.projection.monthlyAllocatedPaise)
 										: 'Profile required'
 								),
-								fact('Estimated funding date', plan.projection.estimatedDate ?? 'Unavailable')
+								fact(
+									'Estimated finish',
+									plan.projection.remainingPaise === 0
+										? 'Target reached'
+										: (plan.projection.estimatedDate ?? 'Set a contribution')
+								)
 							]
 						: [])
 				],
@@ -171,47 +166,63 @@ export async function assistantContext(
 								: 'BuyWise measures progress using contributions earmarked for this goal.',
 							plan.profileReady
 								? 'The funding date is an estimate based on the saved plan and monthly capacity.'
-								: 'A saved financial profile is required to estimate a funding date.',
-							'Purchase readiness also depends on financial protections and the available checkout price.'
+								: 'Set your monthly money plan to estimate a finish date.',
+							'A saved price is not a live quote. Check the retailer before purchasing.'
 						]
 					: ['The goal is inactive. Its saved contribution history remains available.']
 			};
 		}
 		case 'decision': {
 			const id = request.goalId!;
-			const [goal, decisions] = await Promise.all([
+			const [goal, assessment] = await Promise.all([
 				read<Goal>(`/goals/${id}`),
-				read<Decision[]>(`/goals/${id}/decision/history`)
+				read<Decision>(`/goals/${id}/decision`)
 			]);
-			const latest = decisions[0];
-			if (!latest)
-				return {
-					title: goal.name,
-					facts: [],
-					sources: [{ kind: 'decision', id }],
-					complete: false,
-					points: [
-						'There is no saved assessment for this goal. Open the goal to review and save an assessment.'
-					]
-				};
-			const labels = { BUY: 'Buy', WAIT: 'Wait', SAVE_MORE: 'Save more', REASSESS: 'Reassess' };
+			const basis =
+				assessment.priceBasis === 'checkout_total'
+					? 'Checkout total'
+					: assessment.priceBasis === 'item_price'
+						? 'Item price'
+						: 'Saved price';
+			const funds =
+				assessment.finance.state === 'READY'
+					? 'Funds ready'
+					: assessment.finance.state === 'NOT_READY'
+						? 'More savings needed'
+						: 'Review savings';
+			const price =
+				assessment.price.state === 'ATTRACTIVE'
+					? 'Within your price criteria'
+					: assessment.price.state === 'NOT_ATTRACTIVE'
+						? 'Outside your price criteria'
+						: 'Price not confirmed';
 			return {
-				title: latest.goalName,
-				sources: [{ kind: 'decision', id }],
+				title: goal.name,
+				sources: [
+					{ kind: 'goal', id },
+					{ kind: 'plan', id },
+					...(goal.productId ? [{ kind: 'offers' as const, id: goal.productId }] : [])
+				],
 				complete: true,
 				facts: [
-					fact('Saved decision', labels[latest.state]),
-					fact('Recorded at', latest.decidedAt),
-					fact('Rules', latest.rulesVersion),
-					fact('Saved assessment summary', latest.explanation),
-					fact('Backed goal funds at assessment', money(latest.backedGoalPaise)),
-					fact('Price used at assessment', money(latest.checkoutPaise)),
-					...latest.reasons.map((reason) => fact('BuyWise decision evidence', reason.message))
+					fact('Funds', funds),
+					fact('Price', price),
+					fact('Assigned savings', money(assessment.backedGoalPaise)),
+					fact(basis, money(assessment.checkoutPaise)),
+					fact('Price observed', assessment.selectedOffer?.observedOn || 'Date not recorded'),
+					fact(
+						'Price source',
+						assessment.selectedOffer?.sourceLabel ||
+							assessment.selectedOffer?.source ||
+							'Saved product details'
+					)
 				],
 				points: [
-					'Review the saved evidence to see which checks passed and which inputs need attention.',
-					'This explanation uses the saved assessment. Current balances and prices may have changed.',
-					'BuyWise evaluates financial readiness and price readiness separately. Review both on the goal page.'
+					funds + '. ' + price + '.',
+					assessment.priceBasis === 'saved_price'
+						? 'This uses a saved price, not a current retailer quote.'
+						: `Price comparison uses ${basis.toLowerCase()}.`,
+					...assessment.nextSteps.slice(0, 2)
 				]
 			};
 		}

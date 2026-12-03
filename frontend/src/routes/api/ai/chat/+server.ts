@@ -51,6 +51,7 @@ async function parseRequest(request: Request): Promise<AssistantRequest | Conver
 			if (!message || message.length > 1000) return null;
 			return {
 				message,
+				useAI: value.useAI === true,
 				previous: typeof value.previous === 'string' ? value.previous.slice(0, 1000) : undefined,
 				goalId:
 					typeof value.goalId === 'string' && uuid.test(value.goalId) ? value.goalId : undefined,
@@ -72,10 +73,13 @@ async function parseRequest(request: Request): Promise<AssistantRequest | Conver
 		const topic = value.topic as AssistantTopic;
 		const key =
 			topic === 'price' ? 'productId' : topic === 'goal' || topic === 'decision' ? 'goalId' : null;
-		if (Object.keys(value).some((field) => field !== 'topic' && field !== key)) return null;
-		if (!key) return { topic };
+		if (Object.keys(value).some((field) => field !== 'topic' && field !== key && field !== 'useAI'))
+			return null;
+		if (!key) return { topic, useAI: value.useAI === true };
 		const id = (value as Record<string, unknown>)[key];
-		return typeof id === 'string' && uuid.test(id) ? { topic, [key]: id.toLowerCase() } : null;
+		return typeof id === 'string' && uuid.test(id)
+			? { topic, [key]: id.toLowerCase(), useAI: value.useAI === true }
+			: null;
 	} catch {
 		return null;
 	}
@@ -111,7 +115,7 @@ export const POST: RequestHandler = async ({ locals, request, fetch }) => {
 		}
 		const { points, complete, ...facts } = await assistantContext(question, fetch, apiUrl());
 		const answer: AssistantAnswer = { ...facts, explanation: points, mode: 'buywise' };
-		if (complete && points.length > 1) {
+		if (question.useAI && complete && points.length > 1) {
 			if (!groqApiKey()) answer.fallback = 'not_configured';
 			else {
 				const result = await groqAssistant(
