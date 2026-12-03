@@ -1,66 +1,133 @@
 # BuyWise
 
-> **Plan smarter. Buy wiser.**
+<img src="frontend/static/assets/buywise-app-icon.png" alt="BuyWise app icon" width="120">
 
-BuyWise is a modern personal finance and purchase planning web application designed to help you organize accounts, manage discretionary spending budgets, and evaluate purchase goals with intelligent decision rules.
+**Buy what you want. Without borrowing for it.**
 
----
+BuyWise helps you understand your money, set aside savings for a purchase, and see when you can afford it. Its save-up plans (Reverse EMI) turn a purchase target into manageable contributions before you buy.
+
+[Open BuyWise](https://buywise33.netlify.app/) · [GitHub Releases](https://github.com/fineidontknowmyname/BuyWise/releases) · [Android release guide](deploy/ANDROID_RELEASE.md)
+
+The Android app is a Capacitor companion with a smaller feature set than the website. Signed APKs are distributed through GitHub Releases after the release workflow completes and its draft is published. Passing release gates alone does not create a downloadable release.
+
+## How it works
+
+1. **Plan your month.** Enter recurring income, fixed obligations and flexible spending. The remainder is your planned monthly savings.
+2. **Choose your savings source.** Maintain a savings amount yourself or select a savings-only account. Keep money already saved separate from future income.
+3. **Create a purchase goal.** Add a product and target amount, assign existing savings, and choose a contribution plan.
+4. **Track progress.** See assigned savings, the amount left and the estimated finish. Move unused flexible spending to savings with your confirmation.
+5. **Record the purchase.** Review the payment and expense, then decide what to do with any surplus.
+
+For example, ₹10,000 income − ₹5,200 fixed obligations − ₹2,000 flexible spending leaves **₹2,800 planned savings per month**. Planned savings are a forecast; goal progress uses recorded or explicitly reported savings. Assigning savings to a goal is separate from recording the eventual purchase expense.
+
+## Features
+
+- **My Money:** Accounts, savings sources, recurring income, fixed obligations and flexible spending.
+- **Purchase goals and save-up plans:** Existing savings, contributions, progress and completion estimates for each goal.
+- **Product information:** Saved specifications, listing links, selected-field document imports and price observations. Document prices are dated records, not live quotes.
+- **Price tracking:** Manual observations and optional SerpAPI refresh for supported Amazon India ASIN listings. Historical coverage depends on available observations.
+- **Expenses and budgets:** Manual entry, import/review workflows, category budgets and recent activity.
+- **Financial assistant:** Record-linked explanations and contribution scenarios. Finance calculations remain deterministic; AI does not write financial records.
+- **Android companion:** Overview, manual expenses and optional notification-based expense suggestions that require review before posting.
+- **Appearance:** Light and dark themes, with the approved BuyWise icon shared across web and Android.
 
 ## Architecture
 
-- **Backend:** Go 1.27.4 or later, standard library `net/http` web service bound to `127.0.0.1:8080` for local development, `pgx` driver, plain SQL migrations.
-- **Frontend:** SvelteKit 3, Svelte 5 (Runes), TypeScript, Vite, custom fintech design system with light/dark theme support.
-- **Database:** Local PostgreSQL 18.
-- **Security & Privacy:** The browser communicates exclusively with SvelteKit. SvelteKit server endpoints proxy requests to the private Go API on loopback (`127.0.0.1`).
+| Component                   | Technology / responsibility                                                      |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| Web application and gateway | SvelteKit 3, Svelte 5, TypeScript and Vite; server routes forward requests to Go |
+| Backend                     | Go 1.27.4, standard-library HTTP server, modular business logic and `pgx`        |
+| Database                    | PostgreSQL 18, SQL migrations, tenant-scoped access and row-level security       |
+| Android                     | Capacitor 8, bundled Svelte interface and native Android integration             |
+| Optional providers          | Groq for AI assistance; SerpAPI for supported price refreshes                    |
 
----
+Money values use integer paise. Browser sessions use secure, HttpOnly cookies in production. The Android client reaches the backend through the SvelteKit `/api/mobile` gateway. Database credentials and provider keys belong on the server.
+
+Locally, Go listens on `127.0.0.1:8080`. A deployment can keep it on a private network or expose an authenticated HTTPS API, depending on the host. The browser and Android gateway configuration should point to SvelteKit as described below.
 
 ## Quickstart
 
-### 1. Database Setup
-Create the PostgreSQL databases:
+Install **Node.js 22**, **pnpm 10.28.1**, **Go 1.27.4** and **PostgreSQL 18**. Run these commands from the repository root in PowerShell.
+
+### 1. Install dependencies
+
 ```powershell
-createdb -U postgres selfemi
-createdb -U postgres selfemi_test
+pnpm setup
 ```
 
-### 2. Environment Configuration
-Copy `backend/.env.example` to `backend/.env` and update your PostgreSQL credentials:
+### 2. Create a local database and configure the app
+
+Create a dedicated development database using your local PostgreSQL administrator:
+
+```powershell
+createdb -U postgres selfemi
+Copy-Item backend/.env.example backend/.env
+```
+
+Edit `backend/.env`. Set `DATABASE_URL` to that local database with a development role that can apply migrations. The example uses `buywise_dev`; create that role with the required permissions or substitute your existing local development role. Replace `CHANGE_ME` with its password.
+
 ```env
-DATABASE_URL=postgres://postgres:<PASSWORD>@127.0.0.1:5432/selfemi?sslmode=disable
+DATABASE_URL=postgres://buywise_dev:CHANGE_ME@127.0.0.1:5432/selfemi?sslmode=disable
 API_ADDR=127.0.0.1:8080
 API_URL=http://127.0.0.1:8080
 ```
 
-### 3. Start the Application
-From the repository root:
+The `sslmode=disable` example is for local PostgreSQL only. Keep Neon’s TLS parameters when using Neon. Optional `GROQ_API_KEY` and `SERPAPI_API_KEY` enable their respective integrations. Keep `.env` and credentials out of Git.
+
+### 3. Start the application
+
 ```powershell
 pnpm dev
 ```
-Open **[http://localhost:5173](http://localhost:5173)**. Both the Go backend API and the SvelteKit frontend run concurrently.
 
----
+This applies migrations, then starts Go and SvelteKit. Open **[http://localhost:5173](http://localhost:5173)** and create an account. For hosted environments, apply migrations separately with the owner connection and run the API with the restricted role from [the deployment runbook](deploy/README.md).
 
-## Core Features
+## Hosting
 
-- **Fintech Overview Dashboard:** Real-time summary of liquid balances, active purchase goals, monthly budget utilization, interactive SVG financial charts, and recent transaction history.
-- **Purchase Goals:** Plan and track expensive milestone purchases with rule-based affordability decisions (`BUY`, `WAIT`, `SAVE MORE`, `REASSESS`).
-- **Account Ledger:** Track cash, bank, and savings accounts with positive/negative balances and voidable transaction entries.
-- **Committed vs. Discretionary Categories:** Distinguish fixed obligations (rent, debt EMI) from flexible spending to calculate true discretionary savings capacity.
-- **Monthly Budgets:** Establish category spending limits and monitor utilization progress bars with adaptive threshold alerts.
-- **Theme System:** Full support for Light and Dark themes, with system preference detection and persistent preference storage.
+| Service | Hosts                                | Key configuration                                                         |
+| ------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| Netlify | SvelteKit website and mobile gateway | `API_URL` points to the Render API; optional server-side `GROQ_API_KEY`   |
+| Render  | Go API                               | Restricted `DATABASE_URL`; optional `SERPAPI_API_KEY`                     |
+| Neon    | PostgreSQL database                  | Owner connection for migrations; `buywise_runtime` connection for the API |
 
----
+The current hosted app uses **`new-branch-v2`**. Select the intended branch independently for hosting and Android builds.
+
+The repository's `netlify.toml` sets the base directory to `frontend`, the build command to `pnpm run build`, and the publish directory to `build` relative to that base. Netlify builds use the Netlify adapter; other web builds use the Node adapter. Free hosting can introduce cold starts and interrupted background refreshes.
+
+See [Netlify setup](deploy/NETLIFY.md), [deployment and database roles](deploy/README.md), and [release rehearsal](deploy/REHEARSAL.md) for detailed instructions.
 
 ## Developer Commands
 
-| Command | Action |
-|---|---|
-| `pnpm dev` | Run database migrations, then start Go API and SvelteKit frontend |
-| `pnpm test` | Run Go test suite and Vitest frontend unit tests |
-| `pnpm lint` | Run Go formatting, `go vet`, Prettier, ESLint, and `svelte-check` |
-| `pnpm format` | Auto-format Go code and frontend components |
-| `pnpm migrate` | Run database migrations only |
+| Command               | Action                                                            |
+| --------------------- | ----------------------------------------------------------------- |
+| `pnpm setup`          | Download Go modules and install frontend dependencies             |
+| `pnpm dev`            | Run database migrations, then start Go API and SvelteKit frontend |
+| `pnpm test`           | Run Go test suite and Vitest frontend unit tests                  |
+| `pnpm lint`           | Run Go formatting, `go vet`, Prettier, ESLint, and `svelte-check` |
+| `pnpm format`         | Auto-format Go code and frontend components                       |
+| `pnpm migrate`        | Run database migrations only                                      |
+| `pnpm verify:sources` | Check required migrations and source inclusion                    |
+| `pnpm verify:backend` | Run the configured backend verification gate                      |
+| `pnpm verify:bundle`  | Package allowlisted local verification files for a release review |
+
+Database integration tests require dedicated disposable databases. A test command that skips them is not evidence that financial or tenant-isolation checks passed. See the verification notes below before configuring fixtures.
+
+## Repository layout
+
+| Path                      | Contents                                                |
+| ------------------------- | ------------------------------------------------------- |
+| `backend/`                | Go API, domain modules and SQL migrations               |
+| `frontend/src/`           | SvelteKit website and server gateway                    |
+| `frontend/mobile/`        | Capacitor companion and Android project                 |
+| `frontend/static/assets/` | Approved app icon and web assets                        |
+| `deploy/`                 | Hosting, database-role and Android release instructions |
+| `scripts/`                | Local development and verification helpers              |
+| `.github/workflows/`      | Release gates and signed Android beta workflow          |
+
+## Developer reference
+
+<details>
+<summary>Purchase, expense, assistant and profile contracts</summary>
 
 ## Purchase completion
 
@@ -70,12 +137,12 @@ After completion, allocate surplus to another active goal, general savings, an e
 
 All routes below require a tenant session. Amounts use integer paise and dates use `YYYY-MM-DD` in India.
 
-| Route | Contract |
-|---|---|
-| `GET /goals/{id}/purchase` | Returns the purchase record if present, unallocated surplus, available destination options, and allocation history. |
-| `POST /goals/{id}/purchase/preview` | Accepts `date`, `seller`, `costPaise`, `reference`, `paymentAccountId`, and `categoryId`. Returns `summary` and a review `token`. |
-| `POST /goals/{id}/purchase` | Accepts the same fields plus the `token`, a UUID `key`, and `confirmed: true`. Returns `201` on creation, `200` on an identical retry, or `409` if the review changed or a different purchase is already recorded. |
-| `POST /goals/{id}/purchase/allocations` | Accepts a UUID `key`, `confirmed: true`, and up to ten `lines` with `accountId`, `amountPaise`, and optional `goalId`. Returns `201` on creation and `200` on an identical retry. |
+| Route                                   | Contract                                                                                                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /goals/{id}/purchase`              | Returns the purchase record if present, unallocated surplus, available destination options, and allocation history.                                                                                                |
+| `POST /goals/{id}/purchase/preview`     | Accepts `date`, `seller`, `costPaise`, `reference`, `paymentAccountId`, and `categoryId`. Returns `summary` and a review `token`.                                                                                  |
+| `POST /goals/{id}/purchase`             | Accepts the same fields plus the `token`, a UUID `key`, and `confirmed: true`. Returns `201` on creation, `200` on an identical retry, or `409` if the review changed or a different purchase is already recorded. |
+| `POST /goals/{id}/purchase/allocations` | Accepts a UUID `key`, `confirmed: true`, and up to ten `lines` with `accountId`, `amountPaise`, and optional `goalId`. Returns `201` on creation and `200` on an identical retry.                                  |
 
 Migration `0015` adds the append-only purchase and allocation records and marks their ledger entries as purchase-managed. Apply it before starting the updated API. Rolling back only the application after purchases have been recorded would remove access to the lifecycle and its surplus protections. Recover by restoring a consistent pre-upgrade database and application backup, or retain the migration and fix forward.
 
@@ -83,13 +150,13 @@ Migration `0015` adds the append-only purchase and allocation records and marks 
 
 Open **Expenses** for manual entry and the suggestion inbox. The inbox shows the notification source, a category suggestion when the merchant matches a rule, and possible duplicates. You can change any ledger field before confirmation or dismiss the suggestion. Confirmation checks the selected account again for a matching expense. Recording a separate expense for the same date and amount requires explicit confirmation.
 
-| Authenticated route | Contract |
-|---|---|
-| `POST /expenses` | Accepts `accountId`, `categoryId`, integer `amountPaise`, `occurredOn` in `YYYY-MM-DD`, and optional `note`. Requires `Idempotency-Key`. A matching retry returns the recorded expense. |
-| `GET /expenses/candidates` | Returns up to 100 pending suggestions, oldest first. Reviewing them makes room for later suggestions. |
+| Authenticated route                       | Contract                                                                                                                                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /expenses`                          | Accepts `accountId`, `categoryId`, integer `amountPaise`, `occurredOn` in `YYYY-MM-DD`, and optional `note`. Requires `Idempotency-Key`. A matching retry returns the recorded expense.                                        |
+| `GET /expenses/candidates`                | Returns up to 100 pending suggestions, oldest first. Reviewing them makes room for later suggestions.                                                                                                                          |
 | `POST /expenses/candidates/notifications` | Accepts structured INR debits with `sourceApp`, integer `amountPaise`, `currency: "INR"`, RFC 3339 `occurredAt`, and optional `merchant` and `reference`. Returns `201` for a new suggestion or `200` for a matching delivery. |
-| `POST /expenses/candidates/{id}/confirm` | Accepts the editable expense fields, `confirmed: true`, and optional `allowDuplicate: true` for a separate expense. A matching retry returns the same ledger entry. |
-| `POST /expenses/candidates/{id}/reject` | Dismisses a pending suggestion and returns `204`. Retrying a dismissal returns `204`. |
+| `POST /expenses/candidates/{id}/confirm`  | Accepts the editable expense fields, `confirmed: true`, and optional `allowDuplicate: true` for a separate expense. A matching retry returns the same ledger entry.                                                            |
+| `POST /expenses/candidates/{id}/reject`   | Dismisses a pending suggestion and returns `204`. Retrying a dismissal returns `204`.                                                                                                                                          |
 
 Migration `0016` adds the inbox. Ingestion stores the source app, date, amount, bounded merchant name and deduplication hashes. It accepts no raw notification body. Review clears the suggested merchant from the inbox record and keeps the status, timestamps, deduplication hashes and optional ledger link. The native listener, on-device parsing and permission opt-in belong to the Android integration in Phase 10. The web app requests no notification permission.
 
@@ -99,11 +166,11 @@ Open **Financial Assistant** to type a question, ask a follow-up, or use a sugge
 
 `POST /api/ai/chat` is served by the SvelteKit app, normally on port `5173`. It accepts a signed-in browser session or a BuyWise bearer session for native clients. Browser requests with a session cookie require the app's origin. The request body is JSON.
 
-| `topic` | Additional fields |
-|---|---|
-| `capacity`, `budget` | None |
-| `goal`, `decision` | `goalId` |
-| `price` | `productId` |
+| `topic`              | Additional fields |
+| -------------------- | ----------------- |
+| `capacity`, `budget` | None              |
+| `goal`, `decision`   | `goalId`          |
+| `price`              | `productId`       |
 
 Responses contain `title`, `facts`, `sources`, `explanation`, and `mode`. `ai_assisted` means Groq classified the free-text question or prioritized statements written by BuyWise. BuyWise renders those statements and the original records. `buywise` means the explanation uses BuyWise's default order. The optional `fallback` field distinguishes missing AI configuration from a temporary provider failure. A missing or inaccessible record returns `404`, and a source API failure returns `503`.
 
@@ -117,9 +184,21 @@ Overview uses posted, non-voided ledger entries for the monthly cash-flow chart.
 
 Migration `0017` adds workspace preferences. Profile also links to financial assumptions, supports signing out other sessions, and downloads a workspace snapshot of profile settings, account balances, goals, products, and the current budget. Account deletion and a complete data export require the product's privacy and retention requirements.
 
-## Android app
+</details>
 
-The Android app bundles the Svelte mobile interface locally. Overview, current goal assessments, manual expenses, and expense suggestion review use the same Go services through the SvelteKit `/api/mobile` gateway. Sign-up and advanced goal workflows open the regular BuyWise web app. The gateway exposes only the required mobile routes. It keeps PostgreSQL and the Go service private.
+## Android app and GitHub releases
+
+The Android app bundles the Svelte mobile interface locally. Overview, current goal assessments, manual expenses, and expense suggestion review use the same Go services through the SvelteKit `/api/mobile` gateway. Sign-up and advanced goal workflows open the regular BuyWise web app. The gateway exposes only the required mobile routes; the Android client does not connect directly to PostgreSQL or the Render API.
+
+To create a signed beta APK:
+
+1. Follow the [Android release guide](deploy/ANDROID_RELEASE.md) to create and back up the permanent signing key.
+2. Add the repository Actions secrets `BUYWISE_KEYSTORE_BASE64`, `BUYWISE_STORE_PASSWORD`, `BUYWISE_KEY_ALIAS` and `BUYWISE_KEY_PASSWORD`.
+3. Open [Actions → Android beta release](https://github.com/fineidontknowmyname/BuyWise/actions/workflows/android-release.yml), choose **Run workflow**, and select the branch to release. Use `new-branch-v2` to match the current hosted app. The workflow must exist on the repository's default branch for manual dispatch to be available.
+4. Enter a unique version, an increasing version code, and leave prerelease enabled for a beta. The workflow's default gateway is `https://buywise33.netlify.app`; a repository variable named `BUYWISE_SERVER_URL` can override it.
+5. After the build succeeds, open [Releases](https://github.com/fineidontknowmyname/BuyWise/releases). Review the draft's signed APK and `SHA256SUMS.txt`, complete real-device checks, and publish the draft when ready.
+
+Drafts are visible to repository maintainers. The public Releases section lists the release after publication; a public repository is required for unauthenticated downloads. Download the `.apk` asset to install the app. GitHub's source archives are not Android installers. Keep the same signing key and increase the version code for subsequent updates.
 
 Use Node 22, JDK 21, Android SDK 36, and an Android 8.0 or newer device or emulator. From the repository root:
 
@@ -136,10 +215,6 @@ The debug APK is written to `frontend/mobile/android/app/build/outputs/apk/debug
 Notification capture is off by default. Grant Android notification access from **Settings**, enter only the payment app package IDs you want to use, then enable capture in BuyWise. Capture checks selected apps for unambiguous INR debit messages. Raw notification text stays on the device transiently and is discarded. Structured suggestions wait in the encrypted queue until you tap **Sync**, and remain separate from posted expenses until you confirm them. To stop capture, disable it in BuyWise and revoke Android notification access. Disabling in BuyWise clears unsent suggestions.
 
 Android Keystore protects the session, queue, and read cache. Cached records expire after 24 hours and are marked in the app. Expense writes require connectivity. Manual submission retries reuse the request key while the form is open. Successful notification uploads leave the queue, and the Go API deduplicates repeated deliveries. Signing out clears local records.
-
-## Deployment
-
-The [deployment runbook](deploy/README.md) covers the production topology, environment setup, GitHub release gates, database recovery, and staging verification.
 
 ## Redesign verification
 
