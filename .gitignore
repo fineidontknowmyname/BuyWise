@@ -14,8 +14,6 @@ reverse-engineering/
 /backend/internal/modules/finance/capture_test.go
 /deploy/load.js
 
-/backend/migrations/0018_expense_imports.sql
-/backend/migrations/0019_savings_workflow.sql
 /backend/internal/modules/goals/savings_workflow_test.go
 /backend/internal/app/savings_workflow_integration_test.go
 /backend/internal/modules/decision/optional_price_test.go

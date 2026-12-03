@@ -25,11 +25,20 @@ jobs:
       DATABASE_URL_TEST: postgres://postgres:ci-only-password@localhost:5432/legacy_test?sslmode=disable
       BUYWISE_IDENTITY_TEST_DSN: postgres://postgres:ci-only-password@localhost:5432/postgres?sslmode=disable
       BUYWISE_SERPAPI_TEST_DSN: postgres://postgres:ci-only-password@localhost:5432/postgres?sslmode=disable
+      BUYWISE_CONNECTED_TEST_DSN: postgres://buywise_runtime:ci-runtime-only-password@localhost:5432/postgres?sslmode=disable
+      BUYWISE_EXPENSE_TEST_DSN: postgres://buywise_runtime:ci-runtime-only-password@localhost:5432/postgres?sslmode=disable
+      BUYWISE_LISTING_TEST_DSN: postgres://postgres:ci-only-password@localhost:5432/postgres?sslmode=disable
+      BUYWISE_RUNTIME_PASSWORD: ci-runtime-only-password
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Verify complete release migration sources
+        working-directory: .
+        run: node scripts/verify-sources.mjs
       - name: Formatting for changed Go files
         working-directory: .
         env:
@@ -45,7 +54,19 @@ jobs:
         run: |
           go run ./cmd/migrate
           go run ./cmd/migrate
-      - run: go test -p 1 ./...
+      - name: Provision restricted verification role
+        working-directory: .
+        run: docker exec -i -e BUYWISE_RUNTIME_PASSWORD '${{ job.services.postgres.id }}' psql -U postgres -v ON_ERROR_STOP=1 < deploy/runtime-role.sql
+      - name: Backend baseline with no unexpected skipped tests
+        working-directory: .
+        run: node scripts/verify-backend.mjs --baseline --report '${{ runner.temp }}/backend-results.json'
+      - name: Preserve backend verification scope and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-baseline-results
+          path: ${{ runner.temp }}/backend-results.json
+          if-no-files-found: error
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
   web:

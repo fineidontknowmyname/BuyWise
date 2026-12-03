@@ -140,3 +140,21 @@ Android Keystore protects the session, queue, and read cache. Cached records exp
 ## Deployment
 
 The [deployment runbook](deploy/README.md) covers the production topology, environment setup, GitHub release gates, database recovery, and staging verification.
+
+## Redesign verification
+
+Migrations through `0019` are required application source and must be included in a checkout or container build. Do not run verification suites against a development or production database: legacy fixtures truncate their own disposable database.
+
+`pnpm verify:sources` checks that the complete migration sequence is present, required migration names match, and Git does not ignore any SQL migration. It also reports migration files that still need inclusion in the eventual commit. CI runs this before applying the schema.
+
+`pnpm verify:backend` requires explicitly configured test databases, the local backend regression files listed in `scripts/verification-suites.json`, and passing named integration suites. It fails on unexpected skipped tests, test failures, or missing required suites. The optional live-provider test is excluded from this gate; no paid provider call is made. Reports default to `Docs/verification/backend-results.json` and record missing environment variable names without their values.
+
+Use a fresh migrated database for the identity and provider fixtures. Use a restricted runtime role provisioned by `deploy/runtime-role.sql` for `BUYWISE_CONNECTED_TEST_DSN` and `BUYWISE_EXPENSE_TEST_DSN`. Keep `DATABASE_URL_TEST` on a separate disposable database for legacy store fixtures. Fixture database variable names are listed in the manifest.
+
+Local test modules remain untracked. `pnpm verify:bundle` packages only the allowlisted test files, with per-file SHA-256 hashes and the repository revision, into `Docs/verification/buywise-local-verification.tar.gz`. A companion `.sha256` identifies the archive. Supply this bundle with a release review; do not include environment files or database directories. After checking the archive checksum and its `verification-bundle.json` manifest, restore the test files at their listed repository-relative paths to reproduce the extended verification. The bundle revision identifies its code baseline, not uncommitted product changes.
+
+GitHub Actions runs `--baseline`, checks all available backend tests for unexpected skips, and uploads a scope-labelled results artifact. A clean checkout does not contain the ignored regression bundle: a green baseline is not proof that the extended suites or the complete redesign passed. Full pilot verification requires restoring the matching bundle and running the extended gate, frontend checks and user walkthroughs.
+
+The verification bundle also contains `Docs/verification/run-phase1.ps1`, a Windows/PowerShell 7 runner for an isolated PostgreSQL 18 cluster. Run it from the restored checkout; set `BUYWISE_PG_BIN` only if PostgreSQL is installed elsewhere. It uses a unique directory, a loopback-only random port, separate legacy fixtures and a restricted runtime role. Initialization/startup have bounded waits and logs, and the runner restores its caller's environment. It never uses the application's environment file or changes an existing database service. A startup timeout is a failed verification attempt, not a database-test pass.
+
+When cluster initialization is unavailable, the bundle's `local-service.go` can use an already configured loopback PostgreSQL service. Run `node --env-file-if-exists=backend/.env scripts/go.mjs run ../Docs/verification/local-service.go`. It requires administrative credentials, connects to the maintenance database, creates two uniquely named disposable databases and its own restricted role, applies/replays migrations, runs the extended gate and removes only its own fixture objects. It does not migrate or query application databases, change existing role passwords, or call live providers. `--check-cleanup` performs a read-only count of remaining Phase 1 fixture objects. No credentials are included in its result artifacts.
