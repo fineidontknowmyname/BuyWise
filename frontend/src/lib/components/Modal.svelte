@@ -79,13 +79,20 @@
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-card);
-		padding: var(--space-6);
+		padding: 0;
 		box-shadow: var(--shadow-lg);
 	}
 	dialog::backdrop {
 		background: rgb(0 0 0 / 48%);
 	}
 	.modal-header {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		background: var(--surface);
+		padding: 20px 24px;
+		border-bottom: 1px solid var(--border);
+		margin: 0;
 		gap: var(--space-4);
 	}
 	.modal-title {
@@ -95,13 +102,31 @@
 		flex: none;
 	}
 	.modal-body {
+		min-width: 0;
+		padding: 24px;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
 	}
+	.modal-body :global(form) {
+		min-width: 0;
+	}
+	.modal-body :global(.form-grid-2) {
+		min-width: 0;
+	}
 	@media (max-width: 640px) {
+		.modal-body
+			:global(
+				:is(input:not([type='checkbox'], [type='radio'], [type='hidden']), select, textarea)
+			) {
+			font-size: 16px;
+		}
+		.modal-body,
+		.modal-header {
+			padding: 18px;
+		}
 		dialog.modal-card {
-			padding: var(--space-4);
+			padding: 0;
 			max-height: calc(100dvh - 32px);
 		}
 	}

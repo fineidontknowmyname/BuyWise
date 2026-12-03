@@ -18,13 +18,18 @@
 	.money-navigation {
 		display: flex;
 		gap: var(--space-2);
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		max-width: 100%;
+		overflow-x: auto;
+		overscroll-behavior-inline: contain;
+		scrollbar-width: thin;
 		margin-bottom: var(--space-6);
 		padding-bottom: var(--space-4);
 		border-bottom: 1px solid var(--border);
 	}
 	a {
 		display: inline-flex;
+		flex-shrink: 0;
 		align-items: center;
 		min-height: var(--control-height);
 		padding: var(--space-2) var(--space-3);

@@ -57,7 +57,7 @@
 		border-radius: 9px;
 		background: color-mix(in srgb, var(--surface) 92%, transparent);
 		color: var(--foreground);
-		font-family: var(--font-mono);
+		font-family: var(--font-body);
 	}
 
 	.wordmark strong {

@@ -1393,8 +1393,27 @@
 </Modal>
 
 <style>
+	.selected-file-badge {
+		max-width: 100%;
+		min-width: 0;
+	}
+	.selected-file-badge span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		white-space: normal;
+		font-family: var(--font-body);
+	}
+	.document-ai {
+		display: flex;
+		align-items: start;
+		gap: 10px;
+		margin-top: 16px;
+		font-size: var(--text-small);
+	}
+
 	.goal-decision-page {
-		max-width: 1200px;
+		width: 100%;
+		max-width: var(--page-width);
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -1477,7 +1496,7 @@
 		align-items: flex-start;
 		gap: 18px;
 		flex: 1;
-		min-width: 300px;
+		min-width: min(300px, 100%);
 	}
 
 	.product-img-thumb {
@@ -1555,7 +1574,7 @@
 
 	.specs-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
 		gap: 8px;
 		margin-top: 12px;
 		padding: 12px;
@@ -1578,7 +1597,7 @@
 	/* Metrics Grid */
 	.price-metrics-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 		gap: 16px;
 		margin-top: 20px;
 		padding-top: 20px;
@@ -1724,7 +1743,7 @@
 
 	.link-actions-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 		gap: 16px;
 	}
 

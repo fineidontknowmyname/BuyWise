@@ -539,7 +539,8 @@
 
 <style>
 	.products-page {
-		max-width: 1200px;
+		width: 100%;
+		max-width: var(--page-width);
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -555,7 +556,7 @@
 	}
 
 	.page-title {
-		font-size: 28px;
+		font-size: var(--page-title-size);
 		font-weight: 700;
 		color: var(--text-primary);
 		letter-spacing: -0.02em;

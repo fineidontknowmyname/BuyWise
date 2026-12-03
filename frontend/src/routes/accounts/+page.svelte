@@ -445,4 +445,9 @@
 			grid-template-columns: 1fr 105px;
 		}
 	}
+	@container workspace (max-width: 720px) {
+		.allocation-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 </style>

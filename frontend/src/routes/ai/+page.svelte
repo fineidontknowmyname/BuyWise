@@ -281,7 +281,7 @@
 
 	.assistant-page {
 		width: 100%;
-		max-width: 1100px;
+		max-width: var(--page-width);
 		margin-inline: auto;
 		display: grid;
 		gap: 26px;

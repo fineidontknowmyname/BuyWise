@@ -110,7 +110,8 @@
 				>Use my monthly savings</button
 			>
 		</div>{:else}<p class="wb-muted">
-			Explore any amount here. <a href={resolve('/accounts')}>Set your monthly money plan</a> when you’re ready to commit a monthly contribution.
+			Explore any amount here. <a href={resolve('/accounts')}>Set your monthly money plan</a> when you’re
+			ready to commit a monthly contribution.
 		</p>{/if}
 	<div class="wb-columns calculator-columns">
 		<div class="wb-stack">
@@ -283,9 +284,6 @@
 </div>
 
 <style>
-	.calculator-columns {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-	}
 	.saving-result {
 		border-top: 3px solid var(--brand-dot);
 	}
@@ -320,10 +318,5 @@
 		font-size: 24px;
 		line-height: 1.35;
 		font-weight: 500;
-	}
-	@media (max-width: 1200px) {
-		.calculator-columns {
-			grid-template-columns: 1fr;
-		}
 	}
 </style>

@@ -397,7 +397,7 @@
 		margin-bottom: 2px;
 	}
 	.overview-heading h1 {
-		font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+		font-size: var(--page-title-size);
 		font-weight: 540;
 		letter-spacing: -0.045em;
 		line-height: 1.12;
@@ -615,7 +615,7 @@
 		color: var(--foreground-secondary);
 	}
 	.position dd {
-		font-family: var(--font-mono);
+		font-family: var(--font-body);
 		text-align: end;
 		overflow-wrap: anywhere;
 	}

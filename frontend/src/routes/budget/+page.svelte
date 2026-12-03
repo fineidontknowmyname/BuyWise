@@ -785,7 +785,7 @@
 	}
 
 	.page-headline {
-		font-size: 28px;
+		font-size: var(--page-title-size);
 		font-weight: 700;
 		color: var(--foreground);
 		letter-spacing: -0.025em;
@@ -894,7 +894,7 @@
 	}
 
 	.threshold-val {
-		font-family: var(--font-mono);
+		font-family: var(--font-body);
 		font-weight: 700;
 		color: var(--foreground);
 	}
@@ -996,6 +996,8 @@
 	/* Table */
 	.table-container {
 		padding: 0;
+		max-width: 100%;
+		min-width: 0;
 		overflow-x: auto;
 	}
 

@@ -385,7 +385,7 @@
 			/>
 		</div>
 
-		<div class="form-grid-2">
+		<div class="target-field">
 			<div class="form-group">
 				<label for="create-goal-target" class="label">Purchase target (₹)</label>
 				<input
@@ -730,7 +730,8 @@
 	}
 
 	.goals-page {
-		max-width: 1200px;
+		width: 100%;
+		max-width: var(--page-width);
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -746,7 +747,7 @@
 	}
 
 	.page-headline {
-		font-size: 28px;
+		font-size: var(--page-title-size);
 		font-weight: 700;
 		color: var(--text-primary);
 		letter-spacing: -0.02em;
