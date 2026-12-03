@@ -1,7 +1,6 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
-	import favicon from '#lib/assets/favicon.svg';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import MobileNavigation from '#lib/components/MobileNavigation.svelte';
@@ -41,7 +40,8 @@
 <svelte:window onkeydown={handleKey} />
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" type="image/png" href="/assets/buywise-app-icon.png" />
+	<link rel="apple-touch-icon" href="/assets/buywise-app-icon.png" />
 	<link rel="manifest" href="/manifest.webmanifest" />
 	<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
 	<meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />

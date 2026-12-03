@@ -6,6 +6,8 @@ Import this GitHub repository into Netlify and select the branch containing this
 
 The Netlify environment selects the Netlify adapter. Local builds and Docker keep the Node adapter. The separate Capacitor build is unchanged.
 
+PDF extraction loads only when processing a PDF. Its worker initializes the Node canvas implementation before the parser loads, and uses the embedded worker source. The function bundle preserves `pdf-parse` and includes pnpm's native canvas packages. Keep optional dependencies enabled during installation. Verify a real PDF upload on the deployed Linux function; Windows extraction checks alone do not verify Linux native packaging.
+
 Set `API_URL` in Netlify to the public HTTPS Go service URL, without a trailing API path. Supply it to both builds and functions. Optional AI features use the server-side `GROQ_API_KEY`. Keep database credentials and `SERPAPI_API_KEY` on the Go host, not Netlify. Never prefix private keys with `PUBLIC_`.
 
 Remove a manually configured Functions directory if it points at a nonexistent source folder. The SvelteKit adapter generates its own functions. Do not add a catch-all redirect to `index.html`: authenticated pages and form actions require server execution.

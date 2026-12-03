@@ -2,6 +2,11 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
 def serverUrl = providers.gradleProperty('buywiseServerUrl').orElse(providers.environmentVariable('BUYWISE_SERVER_URL')).orElse('').get()
+def appVersionCode = providers.gradleProperty('buywiseVersionCode').orElse('1').get()
+def appVersionName = providers.gradleProperty('buywiseVersionName').orElse('1.0').get()
+if (!appVersionCode.isInteger() || appVersionCode.toLong() < 1 || appVersionCode.toLong() > 2100000000) {
+    throw new GradleException('buywiseVersionCode must be an integer between 1 and 2100000000.')
+}
 def signingValues = ['BUYWISE_KEYSTORE', 'BUYWISE_STORE_PASSWORD', 'BUYWISE_KEY_ALIAS', 'BUYWISE_KEY_PASSWORD'].collect { System.getenv(it) }
 if (signingValues.any { it } && !signingValues.every { it }) {
     throw new GradleException('Supply all four BUYWISE signing environment variables.')
@@ -18,8 +23,8 @@ android {
         applicationId "com.buywise.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode.toInteger()
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -47,6 +52,28 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+}
+
+def validateReleaseConfiguration = tasks.register('validateReleaseConfiguration') {
+    doLast {
+        if (!signingValues.every { it }) {
+            throw new GradleException('A release build requires all four BUYWISE signing environment variables.')
+        }
+        def endpoint
+        try {
+            endpoint = new java.net.URI(serverUrl)
+        } catch (Exception ignored) {
+            throw new GradleException('A release build requires a valid BuyWise HTTPS server origin.')
+        }
+        if (endpoint.scheme != 'https' || !endpoint.host || endpoint.rawUserInfo != null ||
+            endpoint.rawQuery != null || endpoint.rawFragment != null || !(endpoint.path in ['', '/'])) {
+            throw new GradleException('A release build requires a BuyWise HTTPS server origin without credentials, a path, query or fragment.')
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == 'preReleaseBuild') dependsOn(validateReleaseConfiguration)
 }
 
 repositories {

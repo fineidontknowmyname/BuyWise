@@ -1,4 +1,4 @@
-import { PDFParse } from 'pdf-parse';
+import { createPdfParser } from './pdf.js';
 import { callGroq, VISION_MODEL } from '../ai/groqClient.js';
 import { maxExpenseFileBytes, mapExpenseRows, type SourceExpense } from '#lib/expenseImport.js';
 
@@ -13,7 +13,7 @@ export async function extractExpenseDocument(
 	if (mime === 'application/pdf') {
 		if (buffer.subarray(0, 5).toString() !== '%PDF-')
 			throw new Error('The file is not a valid PDF.');
-		const parser = new PDFParse({ data: new Uint8Array(buffer), isEvalSupported: false });
+		const parser = await createPdfParser(buffer);
 		try {
 			const info = await parser.getInfo();
 			if (info.total > 3)

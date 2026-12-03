@@ -4,15 +4,15 @@
 	"description": "Plan smarter. Buy wiser. AI-powered personal finance and purchase affordability manager.",
 	"start_url": "/",
 	"display": "standalone",
-	"background_color": "#0B1220",
-	"theme_color": "#168BDB",
+	"background_color": "#0b0b0b",
+	"theme_color": "#0b0b0b",
 	"orientation": "portrait-primary",
 	"icons": [
 		{
-			"src": "/favicon.svg",
-			"sizes": "any",
-			"type": "image/svg+xml",
-			"purpose": "any maskable"
+			"src": "/assets/buywise-app-icon.png",
+			"sizes": "1254x1254",
+			"type": "image/png",
+			"purpose": "any"
 		}
 	]
 }
