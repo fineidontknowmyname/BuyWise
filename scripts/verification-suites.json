@@ -48,7 +48,8 @@
 		"frontend/src/lib/server/supportingFlows.spec.ts",
 		"backend/internal/app/supporting_flows_integration_test.go",
 		"Docs/verification/phase5-contrast.mjs",
-		"Docs/verification/phase5-browser-probe.mjs"
+		"Docs/verification/phase5-browser-probe.mjs",
+		"backend/cmd/recovery-rehearsal/main.go"
 	],
 	"requiredBackendTests": [
 		"TestIdentityIsolation",
@@ -65,5 +66,7 @@
 		"TestSavingScheduleVectors",
 		"TestSupportingFlowsIntegration"
 	],
-	"optionalLiveTests": ["TestLiveProductRetrieval"]
+	"optionalLiveTests": [
+		"TestLiveProductRetrieval"
+	]
 }

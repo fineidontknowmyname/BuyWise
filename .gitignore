@@ -41,3 +41,5 @@ reverse-engineering/
 /frontend/src/lib/server/supportingFlows.spec.ts
 
 /backend/internal/app/supporting_flows_integration_test.go
+
+/backend/cmd/recovery-rehearsal/

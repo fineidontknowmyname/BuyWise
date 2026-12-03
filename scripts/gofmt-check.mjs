@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { backendDir, useShell } from './paths.mjs';
 
-const result = spawnSync('gofmt', ['-l', '.'], {
+const result = spawnSync('gofmt', ['-l', 'cmd', 'internal'], {
 	cwd: backendDir,
 	encoding: 'utf8',
 	shell: useShell

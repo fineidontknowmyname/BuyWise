@@ -2,7 +2,7 @@ name: Release gates
 on:
   pull_request:
   push:
-    branches: [main, v1]
+    branches: [main, v1, new-branch-v2]
 
 permissions:
   contents: read
