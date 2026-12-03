@@ -6,6 +6,12 @@
 
 BuyWise helps you understand your money, set aside savings for a purchase, and see when you can afford it. Its save-up plans (Reverse EMI) turn a purchase target into manageable contributions before you buy.
 
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-v0.1.0--beta.1-F5C518?style=for-the-badge&logo=android&logoColor=black)](https://github.com/fineidontknowmyname/BuyWise/releases/download/v0.1.0-beta.1/BuyWise-0.1.0-beta.1.apk)
+
+**[Download BuyWise for Android](https://github.com/fineidontknowmyname/BuyWise/releases/download/v0.1.0-beta.1/BuyWise-0.1.0-beta.1.apk)** · Android 8.0+ · Internet required
+
+The download becomes available once the `v0.1.0-beta.1` release is published with its APK attached. On your phone, open the downloaded APK and allow installation from your browser if prompted.
+
 [Open BuyWise](https://buywise33.netlify.app/) · [GitHub Releases](https://github.com/fineidontknowmyname/BuyWise/releases) · [Android release guide](deploy/ANDROID_RELEASE.md)
 
 The Android app is a Capacitor companion with a smaller feature set than the website. Signed APKs are distributed through GitHub Releases after the release workflow completes and its draft is published. Passing release gates alone does not create a downloadable release.
