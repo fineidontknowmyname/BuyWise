@@ -1,4 +1,3 @@
-import { createPurchaseGoal } from '#lib/server/createPurchaseGoal.js';
 import {
 	apiRequest,
 	type Account,
@@ -12,7 +11,7 @@ import { apiUrl } from '#lib/server/config.js';
 import { checkHealth } from '#lib/server/health.js';
 import { currentMonth, todayInIndia } from '#lib/dates.js';
 import type { ActivityPage, Foundation } from '#lib/workspace.js';
-import type { Actions, PageServerLoad } from './$types';
+import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch }) => {
 	const base = apiUrl();
@@ -79,7 +78,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	const [year, month] = currentMonthPrefix.split('-').map(Number);
 	const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, index) => ({
-		label: `Days ${index * 7 + 1}–${Math.min(days, index * 7 + 7)}`,
+		label: `Days ${index * 7 + 1}â€“${Math.min(days, index * 7 + 7)}`,
 		income: 0,
 		expenses: 0
 	}));
@@ -124,5 +123,3 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		currentMonthPrefix
 	};
 };
-
-export const actions: Actions = { createGoal: createPurchaseGoal };

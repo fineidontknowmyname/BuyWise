@@ -182,6 +182,12 @@ func (s *Store) PurchaseReservations(ctx context.Context, id uuid.UUID) (map[str
 	return result, rows.Err()
 }
 
+func (s *Store) FundingRequestRecorded(ctx context.Context, key string) (bool, error) {
+	var exists bool
+	err := database.Scoped(ctx, s.pool).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM goals.funding WHERE idempotency_key=$1)`, key).Scan(&exists)
+	return exists, err
+}
+
 func (s *Store) priorFunding(ctx context.Context, id uuid.UUID, input fundingInput) (bool, error) {
 	var goalID, accountID, kind string
 	var amount int64

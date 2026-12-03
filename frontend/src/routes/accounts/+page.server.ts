@@ -6,14 +6,18 @@ import { parseSignedRupees, parseRupees } from '#lib/money.js';
 import type { MoneyPlan } from '#lib/moneyPlan.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch }) => {
+export const load: PageServerLoad = async ({ fetch, url }) => {
 	const [result, money, goals] = await Promise.all([
 		apiRequest<Account[]>(fetch, apiUrl(), '/accounts'),
 		apiRequest<MoneyPlan>(fetch, apiUrl(), '/money-plan'),
 		apiRequest<Goal[]>(fetch, apiUrl(), '/goals')
 	]);
+	const returnGoal = goals.ok
+		? (goals.data.find((goal) => goal.id === url.searchParams.get('returnGoal')) ?? null)
+		: null;
 	if (!result.ok) {
 		return {
+			returnGoal,
 			accounts: [],
 			goals: goals.ok ? goals.data : [],
 			money: money.ok ? money.data : null,
@@ -21,6 +25,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		};
 	}
 	return {
+		returnGoal,
 		accounts: result.data,
 		goals: goals.ok ? goals.data : [],
 		money: money.ok ? money.data : null,

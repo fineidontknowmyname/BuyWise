@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createPurchaseGoal } from '#lib/server/createPurchaseGoal.js';
 import { apiRequest, type Goal, type Product } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
@@ -16,6 +17,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 	]);
 
 	return {
+		creationKey: randomUUID(),
 		draft: {
 			open: url.searchParams.get('create') === 'yes',
 			target: url.searchParams.get('target') ?? '',

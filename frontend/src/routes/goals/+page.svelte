@@ -33,15 +33,16 @@
 	];
 
 	// Form bindings
-	let formName = $state('');
-	let formProductUrl = $state('');
-	let formProductName = $state('');
-	let formVariant = $state('');
-	let formTargetPrice = $state(untrack(() => data.draft.target));
-	let formPriority = $state('medium');
-	let formTargetDate = $state('');
-	let formNotes = $state('');
-	let formProductId = $state(untrack(() => data.draft.productId));
+	let formName = $state(untrack(() => form?.values?.name ?? ''));
+	let saving = $state(false);
+	let formProductUrl = $state(untrack(() => form?.values?.productUrl ?? ''));
+	let formProductName = $state(untrack(() => form?.values?.productName ?? ''));
+	let formVariant = $state(untrack(() => form?.values?.variant ?? ''));
+	let formTargetPrice = $state(untrack(() => form?.values?.targetPrice ?? data.draft.target));
+	let formPriority = $state(untrack(() => form?.values?.priority ?? 'medium'));
+	let formTargetDate = $state(untrack(() => form?.values?.targetDate ?? ''));
+	let formNotes = $state(untrack(() => form?.values?.notes ?? ''));
+	let formProductId = $state(untrack(() => form?.values?.productId ?? data.draft.productId));
 
 	// Product extraction state
 	let isExtracting = $state(false);
@@ -359,11 +360,18 @@
 		method="POST"
 		action="?/create"
 		class="modal-form"
-		use:enhance={() =>
-			async ({ update }) =>
-				update({ reset: false })}
+		use:enhance={() => {
+			saving = true;
+			return async ({ update }) => {
+				try {
+					await update({ reset: false });
+				} finally {
+					saving = false;
+				}
+			};
+		}}
 	>
-		<!-- Goal Name (Required) -->
+		<input type="hidden" name="creationKey" value={form?.values?.creationKey ?? data.creationKey} />
 		<div class="form-group">
 			<label for="create-goal-name" class="label">Goal Name *</label>
 			<input
@@ -377,106 +385,9 @@
 			/>
 		</div>
 
-		<!-- Direct Product URL & Analyze Product Action (Section 4.A & 4.B) -->
-		<div class="form-group">
-			<label for="create-goal-url" class="label">Product URL (Optional)</label>
-			<div class="url-input-row">
-				<input
-					id="create-goal-url"
-					name="productUrl"
-					type="url"
-					placeholder="https://www.amazon.in/dp/... or Flipkart link"
-					class="input url-field"
-					bind:value={formProductUrl}
-				/>
-				<button
-					type="button"
-					class="btn btn-secondary btn-analyze"
-					disabled={!formProductUrl.trim() || isExtracting}
-					onclick={analyzeProductUrl}
-				>
-					{#if isExtracting}
-						<Clock size={15} class="animate-spin" />
-						<span>Fetching details...</span>
-					{:else}
-						<Sparkles size={15} />
-						<span>Fetch product details</span>
-					{/if}
-				</button>
-			</div>
-			<span class="field-hint">Add a supported retailer link and confirm the exact variant.</span>
-		</div>
-
-		<!-- Product Extraction Result Banner / User Confirmation -->
-		{#if isExtracting}
-			<div class="extract-loading-box">
-				<Clock size={16} class="animate-spin" />
-				<span>Fetching product details...</span>
-			</div>
-		{:else if extractError}
-			<div class="extract-error-box">
-				<AlertCircle size={16} />
-				<span>{extractError} (You can enter product details manually below).</span>
-			</div>
-		{:else if currentListing}
-			<ProductListingPreview listing={currentListing} />
-		{/if}
-		<input type="hidden" name="imageUrl" value={currentListing?.imageUrl ?? ''} />
-		<input type="hidden" name="brand" value={currentListing?.brand ?? ''} />
-
-		<div class="form-grid-2">
-			<label class="form-group"
-				>Product name<input
-					class="input"
-					name="productName"
-					maxlength="200"
-					bind:value={formProductName}
-				/></label
-			>
-			<label class="form-group"
-				>Exact variant<input
-					class="input"
-					name="variant"
-					maxlength="100"
-					bind:value={formVariant}
-				/></label
-			>
-		</div>
-		{#if formProductUrl && !formProductId}
-			<label
-				><input
-					type="checkbox"
-					name="variantConfirmed"
-					value="yes"
-					bind:checked={variantConfirmed}
-					required
-				/> The listing matches this product and variant.</label
-			>
-		{/if}
-
-		{#if data.products.length > 0}
-			<div class="form-group">
-				<label for="create-goal-product" class="label">Or Link Existing Tracked Product</label>
-				<select
-					id="create-goal-product"
-					name="productId"
-					class="input"
-					value={formProductId}
-					onchange={(e) => handleProductSelect(e.currentTarget.value)}
-				>
-					<option value="">-- None (Enter custom details or URL above) --</option>
-					{#each data.products as prod (prod.id)}
-						<option value={prod.id}>
-							{prod.name} ({formatRupees(prod.currentPricePaise)})
-						</option>
-					{/each}
-				</select>
-			</div>
-		{/if}
-
 		<div class="form-grid-2">
 			<div class="form-group">
-				<label for="create-goal-target" class="label">Target Purchase Price (₹)</label>
+				<label for="create-goal-target" class="label">Purchase target (₹)</label>
 				<input
 					id="create-goal-target"
 					name="targetPrice"
@@ -484,47 +395,156 @@
 					step="0.01"
 					min="0"
 					placeholder="e.g. 55000"
-					class="input tabular-nums font-mono"
+					class="input tabular-nums"
 					bind:value={formTargetPrice}
 				/>
 			</div>
 		</div>
 
-		<div class="form-grid-2">
+		<details class="goal-options" open={!!formProductUrl || !!formProductId || !!formProductName}>
+			<summary>Link a product (optional)</summary>
+			<!-- Direct Product URL & Analyze Product Action (Section 4.A & 4.B) -->
 			<div class="form-group">
-				<label for="create-goal-priority" class="label">Priority</label>
-				<select id="create-goal-priority" name="priority" class="input" bind:value={formPriority}>
-					<option value="high">High Priority</option>
-					<option value="medium">Medium Priority</option>
-					<option value="low">Low Priority</option>
-				</select>
+				<label for="create-goal-url" class="label">Product URL (Optional)</label>
+				<div class="url-input-row">
+					<input
+						id="create-goal-url"
+						name="productUrl"
+						type="url"
+						placeholder="https://www.amazon.in/dp/... or Flipkart link"
+						class="input url-field"
+						bind:value={formProductUrl}
+					/>
+					<button
+						type="button"
+						class="btn btn-secondary btn-analyze"
+						disabled={!formProductUrl.trim() || isExtracting}
+						onclick={analyzeProductUrl}
+					>
+						{#if isExtracting}
+							<Clock size={15} class="animate-spin" />
+							<span>Fetching details...</span>
+						{:else}
+							<Sparkles size={15} />
+							<span>Fetch product details</span>
+						{/if}
+					</button>
+				</div>
+				<span class="field-hint">Add a supported retailer link and confirm the exact variant.</span>
 			</div>
-			<div class="form-group">
-				<label for="create-goal-date" class="label">Desired Purchase Date</label>
-				<input
-					id="create-goal-date"
-					name="targetDate"
-					type="date"
-					class="input"
-					bind:value={formTargetDate}
-				/>
-			</div>
-		</div>
 
-		<div class="form-grid-2">
-			<div class="form-group">
-				<label for="create-goal-notes" class="label">Notes (Optional)</label>
-				<input
-					id="create-goal-notes"
-					name="notes"
-					maxlength="500"
-					placeholder="e.g. Wait for Diwali sale discount"
-					class="input"
-					bind:value={formNotes}
-				/>
-			</div>
-		</div>
+			<!-- Product Extraction Result Banner / User Confirmation -->
+			{#if isExtracting}
+				<div class="extract-loading-box">
+					<Clock size={16} class="animate-spin" />
+					<span>Fetching product details...</span>
+				</div>
+			{:else if extractError}
+				<div class="extract-error-box">
+					<AlertCircle size={16} />
+					<span>{extractError} (You can enter product details manually below).</span>
+				</div>
+			{:else if currentListing}
+				<ProductListingPreview listing={currentListing} />
+			{/if}
+			<input
+				type="hidden"
+				name="imageUrl"
+				value={currentListing?.imageUrl ?? form?.values?.imageUrl ?? ''}
+			/>
+			<input
+				type="hidden"
+				name="brand"
+				value={currentListing?.brand ?? form?.values?.brand ?? ''}
+			/>
 
+			<div class="form-grid-2">
+				<label class="form-group"
+					>Product name<input
+						class="input"
+						name="productName"
+						maxlength="200"
+						bind:value={formProductName}
+					/></label
+				>
+				<label class="form-group"
+					>Exact variant<input
+						class="input"
+						name="variant"
+						maxlength="100"
+						bind:value={formVariant}
+					/></label
+				>
+			</div>
+			{#if formProductUrl && !formProductId}
+				<label
+					><input
+						type="checkbox"
+						name="variantConfirmed"
+						value="yes"
+						bind:checked={variantConfirmed}
+						required
+					/> The listing matches this product and variant.</label
+				>
+			{/if}
+
+			{#if data.products.length > 0}
+				<div class="form-group">
+					<label for="create-goal-product" class="label">Or Link Existing Tracked Product</label>
+					<select
+						id="create-goal-product"
+						name="productId"
+						class="input"
+						value={formProductId}
+						onchange={(e) => handleProductSelect(e.currentTarget.value)}
+					>
+						<option value="">-- None (Enter custom details or URL above) --</option>
+						{#each data.products as prod (prod.id)}
+							<option value={prod.id}>
+								{prod.name} ({formatRupees(prod.currentPricePaise)})
+							</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
+		</details>
+		<details class="goal-options">
+			<summary>Preferences (optional)</summary>
+			<div class="form-grid-2">
+				<div class="form-group">
+					<label for="create-goal-priority" class="label">Priority</label>
+					<select id="create-goal-priority" name="priority" class="input" bind:value={formPriority}>
+						<option value="high">High Priority</option>
+						<option value="medium">Medium Priority</option>
+						<option value="low">Low Priority</option>
+					</select>
+				</div>
+				<div class="form-group">
+					<label for="create-goal-date" class="label">Desired Purchase Date</label>
+					<input
+						id="create-goal-date"
+						name="targetDate"
+						type="date"
+						class="input"
+						bind:value={formTargetDate}
+					/>
+				</div>
+			</div>
+
+			<div class="form-grid-2">
+				<div class="form-group">
+					<label for="create-goal-notes" class="label">Notes (Optional)</label>
+					<input
+						id="create-goal-notes"
+						name="notes"
+						maxlength="500"
+						placeholder="e.g. Wait for Diwali sale discount"
+						class="input"
+						bind:value={formNotes}
+					/>
+				</div>
+			</div>
+		</details>
 		{#if form?.error}
 			<p class="form-error" role="alert">{form.error}</p>
 		{/if}
@@ -533,18 +553,37 @@
 			target={String(formTargetPrice)}
 			money={data.money}
 			accounts={data.accounts}
-			initial={data.draft}
+			initial={{
+				saved: form?.values?.savingsNow ?? data.draft.saved,
+				monthly: form?.values?.monthlyContribution ?? data.draft.monthly,
+				firstDate: form?.values?.firstSavingOn ?? data.draft.firstDate
+			}}
 		/>
 		<div class="modal-footer">
 			<button type="button" class="btn btn-secondary" onclick={() => (showCreateModal = false)}>
 				Cancel
 			</button>
-			<button type="submit" class="btn btn-primary" disabled={isExtracting}> Save Goal </button>
+			<button type="submit" class="btn btn-primary" disabled={isExtracting || saving}>
+				{saving ? 'Saving…' : 'Save goal'}
+			</button>
 		</div>
 	</form>
 </Modal>
 
 <style>
+	.goal-options {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-control);
+		padding: var(--space-4);
+	}
+	.goal-options summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.goal-options[open] summary {
+		margin-bottom: var(--space-4);
+	}
+
 	.header-actions,
 	.status-filters {
 		display: flex;

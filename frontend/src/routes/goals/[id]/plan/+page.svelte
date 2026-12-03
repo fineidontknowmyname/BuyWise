@@ -1,11 +1,17 @@
 <script lang="ts">
 	import '#lib/styles/workbench.css';
 	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let savingsSource = $state(
+		untrack(() => (data.money?.savingsSource?.mode === 'reported' ? 'new' : 'existing'))
+	);
+	let funding = $state(false);
+	const canRecordNew = $derived(data.money?.savingsSource?.mode === 'reported');
 	const states: Record<string, string> = {
 		on_track: 'On track',
 		funded: 'Target earmarked',
@@ -61,8 +67,8 @@
 			update your timeline.
 		</p>{/if}
 	{#if !data.plan.profileReady}<p class="wb-notice">
-			<a href={resolve('/accounts')}>Set your monthly income and spending</a> to calculate savings for
-			your goals.
+			<a href="{resolve('/accounts')}?returnGoal={data.id}">Set your monthly income and spending</a> to
+			calculate savings for your goals.
 		</p>{/if}
 	<section class="wb-card goal-progress">
 		<div class="wb-metrics">
@@ -87,13 +93,15 @@
 			></progress>{/if}
 		<div class="wb-row">
 			<span class="wb-muted">Estimated completion</span><strong
-				>{displayDate(data.plan.projection.estimatedDate)}</strong
+				>{data.plan.projection.state === 'funded'
+					? 'Target reached'
+					: displayDate(data.plan.projection.estimatedDate)}</strong
 			>
 		</div>
 	</section>
 	<div class="wb-columns">
 		<div class="wb-stack">
-			{#if canEdit}{#key data.id}
+			{#if canEdit && data.plan.profileReady}{#key data.id}
 					<section class="wb-card">
 						<div class="wb-card-head">
 							<h2>Your contribution plan</h2>
@@ -151,35 +159,76 @@
 			<section class="wb-card">
 				<div class="wb-card-head">
 					<h2>Add savings to this goal</h2>
-					<span class="wb-badge">From your accounts</span>
 				</div>
 				{#if data.plan.goal.status === 'active' && data.plan.projection.remainingPaise > 0}
-					{#if accounts.length}<form method="POST" action="?/fund" use:enhance>
+					{#if data.plan.profileReady && (accounts.length || canRecordNew)}
+						<form
+							method="POST"
+							action="?/fund"
+							use:enhance={() => {
+								funding = true;
+								return async ({ update, result }) => {
+									try {
+										await update({ reset: result.type === 'success' });
+									} finally {
+										funding = false;
+									}
+								};
+							}}
+						>
 							<input type="hidden" name="fundingKey" value={form?.fundingKey ?? data.fundingKey} />
-							<label class="plan-hint"
-								>Saving type<select name="kind"
-									><option value="contribution">Planned contribution</option><option value="topup"
-										>Existing savings or extra top-up</option
-									></select
-								></label
-							>
-							<div class="wb-fields">
-								<label
-									>Source account<select name="accountId" required
-										><option value="">Choose an account</option
-										>{#each accounts as account (account.id)}<option value={account.id}
-												>{account.name} · {formatRupees(account.availablePaise)} available</option
-											>{/each}</select
-									></label
-								><label>Amount (₹)<input name="amount" inputmode="decimal" required /></label>
+							{#if canRecordNew}
+								<label class="plan-hint"
+									>Where is this money coming from?
+									<select name="source" bind:value={savingsSource}>
+										<option value="new">Money I’ve just saved</option>
+										<option value="existing">My existing savings</option>
+									</select>
+								</label>
+							{:else}<input type="hidden" name="source" value="existing" />{/if}
+							<p class="wb-muted plan-hint">
+								{savingsSource === 'new' && canRecordNew
+									? 'Adds newly saved money to your total savings and assigns it here. Exclude money already recorded.'
+									: 'Assigns savings already recorded. Your total savings stay the same.'}
+							</p>
+							<div class="wb-fields plan-hint">
+								{#if savingsSource === 'existing' || !canRecordNew}
+									{#if accounts.length === 1}
+										<input type="hidden" name="accountId" value={accounts[0].id} />
+										<p class="wb-muted">
+											{accounts[0].name} · {formatRupees(accounts[0].availablePaise)} available
+										</p>
+									{:else}
+										<label
+											>Savings source<select name="accountId" required>
+												<option value="">Choose source</option>
+												{#each accounts as account (account.id)}<option value={account.id}
+														>{account.name} · {formatRupees(account.availablePaise)} available</option
+													>{/each}
+											</select></label
+										>
+									{/if}
+								{/if}
+								<label>Amount (₹)<input name="amount" inputmode="decimal" required /></label>
 							</div>
-							<div class="wb-actions plan-hint">
-								<button class="btn btn-primary">Reserve funds</button><span class="wb-muted"
-									>This sets aside recorded cash for this goal.</span
+							<details class="inline-help">
+								<summary>Extra top-up?</summary>
+								<label class="wb-check"
+									><input type="checkbox" name="kind" value="topup" />This is extra, beyond my
+									scheduled contribution.</label
 								>
-							</div>
-						</form>{:else}<p class="wb-empty">
-							No unallocated funds. <a href={resolve('/accounts')}>Review accounts →</a>
+							</details>
+							<button
+								class="btn btn-primary plan-hint"
+								disabled={funding || (savingsSource === 'existing' && !accounts.length)}
+								>{funding ? 'Saving…' : 'Add savings'}</button
+							>
+						</form>
+					{:else}<p class="wb-empty">
+							{data.plan.profileReady
+								? 'No free savings to assign. Record new money in My Money first.'
+								: 'Set up your monthly money plan to start adding savings.'}
+							<a href={resolve('/accounts')}>Open My Money →</a>
 						</p>{/if}
 				{:else}<p class="wb-muted">
 						{data.plan.projection.remainingPaise === 0

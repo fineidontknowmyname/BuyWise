@@ -33,3 +33,7 @@ reverse-engineering/
 /frontend/src/lib/server/documents/pdfUpload.spec.ts
 /frontend/src/lib/server/documents/productExtraction.spec.ts
 /frontend/src/lib/server/documents/productSave.spec.ts
+
+/backend/internal/app/journey_integration_test.go
+/backend/internal/modules/goals/journey_vectors_test.go
+/frontend/src/lib/savingScheduleVectors.json

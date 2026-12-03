@@ -66,7 +66,16 @@ func newDomainHandler(deps Dependencies) http.Handler {
 	if poolOK {
 		modules = append(modules, workspace{pool, deps.Logger})
 	}
-	return httpserver.NewRouter(deps.DB, modules...)
+	domain := httpserver.NewRouter(deps.DB, modules...)
+	if goalsOK && financeOK && pricingOK && poolOK {
+		journey := journey{pool: pool, domain: domain, logger: deps.Logger, goals: goalsStore}
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /journey/goals", journey.create)
+		mux.HandleFunc("POST /goals/{id}/savings", journey.addSavings)
+		mux.Handle("/", domain)
+		return mux
+	}
+	return domain
 
 }
 

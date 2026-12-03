@@ -3,25 +3,12 @@
 	import { formatRupees } from '#lib/money.js';
 	import FinancialChart from '#lib/components/FinancialChart.svelte';
 	import ActivityList from '#lib/components/ActivityList.svelte';
-	import Modal from '#lib/components/Modal.svelte';
-	import ProductListingPreview from '#lib/components/ProductListingPreview.svelte';
-	import { fillListingField, listingPrice, type ProductListing } from '#lib/productListing.js';
 	import QuickExpenseModal from '#lib/components/QuickExpenseModal.svelte';
 	import type { PageProps } from './$types';
-	import {
-		Wallet,
-		Target,
-		Plus,
-		ArrowRight,
-		Sparkles,
-		TrendingUp,
-		List,
-		Clock
-	} from '@lucide/svelte';
+	import { Wallet, Target, Plus, ArrowRight, Sparkles, TrendingUp, List } from '@lucide/svelte';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	let showGoalModal = $state(false);
 	let showQuickExpenseModal = $state(false);
 
 	const greeting = $derived(
@@ -84,61 +71,6 @@
 	const budgetUtilization = $derived(
 		budgetLimit > 0 ? Math.min(100, Math.round((budgetSpent / budgetLimit) * 100)) : 0
 	);
-
-	// Goal Modal URL extraction bindings
-	let newGoalName = $state('');
-	let newGoalUrl = $state('');
-	let isAnalyzingUrl = $state(false);
-	let extractUrlError = $state('');
-	let goalListing = $state<ProductListing | null>(null);
-	let goalProductName = $state('');
-	let goalVariant = $state('');
-	let goalTarget = $state('');
-	let variantConfirmed = $state(false);
-	const currentListing = $derived(goalListing?.url === newGoalUrl ? goalListing : null);
-	$effect(() => {
-		void newGoalUrl;
-		void goalVariant;
-		void goalProductName;
-		variantConfirmed = false;
-	});
-	$effect(() => {
-		if (form?.error) {
-			showGoalModal = true;
-			newGoalName = form.name ?? '';
-		}
-	});
-
-	async function analyzeGoalUrl() {
-		if (!newGoalUrl.trim() || isAnalyzingUrl) return;
-		const raw = newGoalUrl.trim();
-		const previous = goalListing;
-		isAnalyzingUrl = true;
-		extractUrlError = '';
-		try {
-			const res = await fetch(resolve('/api/products/extract'), {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ url: newGoalUrl.trim() })
-			});
-			const d = await res.json();
-			if (newGoalUrl.trim() !== raw || !showGoalModal) return;
-			if (res.ok) {
-				goalListing = d;
-				goalProductName = fillListingField(goalProductName, previous?.name, d.name);
-				goalVariant = fillListingField(goalVariant, previous?.variant, d.variant);
-				newGoalUrl = d.url;
-				if (d.name && !newGoalName) newGoalName = `Buy ${d.name}`.slice(0, 200);
-				if (String(goalTarget ?? '').trim() === '') goalTarget = listingPrice(d);
-			} else {
-				extractUrlError = d.error || 'Failed to analyze URL.';
-			}
-		} catch (err: unknown) {
-			extractUrlError = err instanceof Error ? err.message : 'Network error.';
-		} finally {
-			isAnalyzingUrl = false;
-		}
-	}
 </script>
 
 <svelte:head>
@@ -163,9 +95,9 @@
 			>
 				<Sparkles size={15} /> Quick-add expense
 			</button>
-			<button type="button" class="btn btn-primary" onclick={() => (showGoalModal = true)}>
+			<a class="btn btn-primary" href="{resolve('/goals')}?create=yes">
 				<span class="icon-tile"><Plus size={16} /></span> New goal
-			</button>
+			</a>
 		</div>
 	</div>
 
@@ -181,13 +113,13 @@
 				<p>Your goals could not be loaded. Open Purchase goals to try again.</p>
 			{:else if !data.goals.length}
 				<h2 id="next-step-title">What would you like to save for?</h2>
-				<p>Start with a purchase goal. Add a target and build a saving plan at your own pace.</p>
+				<p>Choose a purchase and a target. Add your monthly plan when you’re ready.</p>
 			{:else if !data.foundation}
 				<h2 id="next-step-title">Your monthly money plan is temporarily unavailable</h2>
 				<p>You can still open your goals. Refresh your setup before relying on an estimate.</p>
 			{:else if !data.foundation.profile.moneyPlan}
-				<h2 id="next-step-title">Give your plan some financial context</h2>
-				<p>Add income and planned outflows to estimate your monthly saving capacity.</p>
+				<h2 id="next-step-title">How much can you save each month?</h2>
+				<p>Enter income and planned spending once. We’ll use the savings left for your goals.</p>
 			{:else}
 				<h2 id="next-step-title">
 					Keep {data.milestone?.name ?? 'your next purchase'} moving forward
@@ -201,8 +133,8 @@
 		{#if !data.goalsAvailable}
 			<a class="btn btn-accent" href={resolve('/goals')}>Open goals <ArrowRight size={16} /></a>
 		{:else if !data.goals.length}
-			<button type="button" class="btn btn-accent" onclick={() => (showGoalModal = true)}
-				>Create a goal <Plus size={16} /></button
+			<a class="btn btn-accent" href="{resolve('/goals')}?create=yes"
+				>Create a goal <Plus size={16} /></a
 			>
 		{:else if data.foundation && !data.foundation.profile.moneyPlan}
 			<a class="btn btn-accent" href={resolve('/accounts')}
@@ -236,7 +168,7 @@
 			{#if !data.goalsAvailable}
 				<p class="muted">Purchase goals are temporarily unavailable.</p>
 			{:else if !data.goals.length}
-				<p class="muted">Create a goal to track your savings and see when you’re ready to buy.</p>
+				<p class="muted">Create a goal to track your savings and see when youâ€™re ready to buy.</p>
 			{:else}
 				<ul class="goal-list">
 					{#each data.goals.slice(0, 4) as goal (goal.id)}
@@ -386,107 +318,6 @@
 		</p>
 	{/if}
 </div>
-
-<Modal isOpen={showGoalModal} title="New Purchase Goal" onclose={() => (showGoalModal = false)}>
-	<form method="POST" action="?/createGoal" class="modal-form">
-		<div class="form-group">
-			<label for="create-goal-name" class="label">Goal Name *</label>
-			<input
-				id="create-goal-name"
-				name="name"
-				required
-				maxlength="200"
-				placeholder="e.g. Ergonomic Office Chair, MacBook Pro"
-				class="input"
-				bind:value={newGoalName}
-			/>
-		</div>
-
-		<div class="form-group">
-			<label for="create-goal-url" class="label">Product URL (Optional)</label>
-			<div class="url-input-row">
-				<input
-					id="create-goal-url"
-					name="productUrl"
-					type="url"
-					placeholder="https://www.amazon.in/dp/... or store URL"
-					class="input"
-					bind:value={newGoalUrl}
-				/>
-				<button
-					type="button"
-					class="btn btn-secondary btn-sm"
-					disabled={!newGoalUrl.trim() || isAnalyzingUrl}
-					onclick={analyzeGoalUrl}
-				>
-					{#if isAnalyzingUrl}
-						<Clock size={14} class="animate-spin" />
-						<span>Analyzing...</span>
-					{:else}
-						<Sparkles size={14} />
-						<span>Fetch details</span>
-					{/if}
-				</button>
-			</div>
-			{#if extractUrlError}
-				<span class="text-xs text-danger mt-1">{extractUrlError}</span>
-			{/if}
-		</div>
-
-		{#if currentListing}<ProductListingPreview listing={currentListing} />{/if}
-		<input type="hidden" name="imageUrl" value={currentListing?.imageUrl ?? ''} />
-		<input type="hidden" name="brand" value={currentListing?.brand ?? ''} />
-		{#if newGoalUrl}
-			<label class="form-group"
-				>Product name<input
-					class="input"
-					name="productName"
-					maxlength="200"
-					bind:value={goalProductName}
-				/></label
-			>
-			<label class="form-group"
-				>Exact variant<input
-					class="input"
-					name="variant"
-					maxlength="100"
-					bind:value={goalVariant}
-					required
-				/></label
-			>
-			<label
-				><input
-					type="checkbox"
-					name="variantConfirmed"
-					value="yes"
-					bind:checked={variantConfirmed}
-					required
-				/> The listing matches this product and variant.</label
-			>
-		{/if}
-		<label class="form-group"
-			>Target price (INR)<input
-				class="input"
-				type="number"
-				step="0.01"
-				min="0"
-				name="targetPrice"
-				bind:value={goalTarget}
-			/></label
-		>
-
-		{#if form?.error}
-			<p class="form-error" role="alert">{form.error}</p>
-		{/if}
-
-		<div class="modal-footer">
-			<button type="button" class="btn btn-secondary" onclick={() => (showGoalModal = false)}>
-				Cancel
-			</button>
-			<button type="submit" class="btn btn-primary" disabled={isAnalyzingUrl}> Save Goal </button>
-		</div>
-	</form>
-</Modal>
 
 <!-- Quick Expense Modal -->
 <QuickExpenseModal
@@ -787,13 +618,6 @@
 		font-family: var(--font-mono);
 		text-align: end;
 		overflow-wrap: anywhere;
-	}
-	.url-input-row {
-		display: flex;
-		gap: 8px;
-	}
-	.url-input-row input {
-		min-width: 0;
 	}
 
 	@media (max-width: 850px) {

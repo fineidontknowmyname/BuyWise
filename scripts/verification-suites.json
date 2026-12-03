@@ -1,10 +1,11 @@
 {
 	"schemaVersion": 1,
-	"minimumMigrationCount": 20,
+	"minimumMigrationCount": 21,
 	"requiredMigrations": [
 		"0018_expense_imports.sql",
 		"0019_savings_workflow.sql",
-		"0020_explicit_savings.sql"
+		"0020_explicit_savings.sql",
+		"0021_journey_operations.sql"
 	],
 	"databaseEnvironment": [
 		"DATABASE_URL_TEST",
@@ -39,7 +40,10 @@
 		"Docs/verification/sources.spec.mjs",
 		"Docs/verification/run-phase1.ps1",
 		"Docs/verification/local-service.go",
-		"Docs/verification/prepare-phase2-web.mjs"
+		"Docs/verification/prepare-phase2-web.mjs",
+		"backend/internal/app/journey_integration_test.go",
+		"backend/internal/modules/goals/journey_vectors_test.go",
+		"frontend/src/lib/savingScheduleVectors.json"
 	],
 	"requiredBackendTests": [
 		"TestIdentityIsolation",
@@ -51,7 +55,9 @@
 		"TestPurchaseFundingProtectsOtherEarmarksAndEmergency",
 		"TestPurchaseLifecycleReconcilesLedger",
 		"TestProductDetailsAuthenticatedPersistence",
-		"TestAnchoredSavingSchedule"
+		"TestAnchoredSavingSchedule",
+		"TestPurchaseJourneyIntegration",
+		"TestSavingScheduleVectors"
 	],
 	"optionalLiveTests": ["TestLiveProductRetrieval"]
 }

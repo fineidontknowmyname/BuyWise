@@ -26,6 +26,12 @@
 			<p class="wb-muted">Cover your spending. Save the rest. Build your goals.</p>
 		</div>
 	</header>
+	{#if data.returnGoal}<div class="wb-notice" role="status">
+			<p>Set your money plan here, then continue with {data.returnGoal.name}.</p>
+			<a class="btn btn-secondary" href={resolve('/goals/[id]/plan', { id: data.returnGoal.id })}
+				>Return to your goal</a
+			>
+		</div>{/if}
 	{#if data.error || form?.error}<p class="wb-notice" role="alert">
 			{form?.error ?? data.error}
 		</p>{/if}

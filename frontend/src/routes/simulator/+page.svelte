@@ -110,8 +110,7 @@
 				>Use my monthly savings</button
 			>
 		</div>{:else}<p class="wb-muted">
-			Explore any amount here. <a href={resolve('/accounts')}>Set your monthly money plan</a> before saving
-			a goal.
+			Explore any amount here. <a href={resolve('/accounts')}>Set your monthly money plan</a> when you’re ready to commit a monthly contribution.
 		</p>{/if}
 	<div class="wb-columns calculator-columns">
 		<div class="wb-stack">

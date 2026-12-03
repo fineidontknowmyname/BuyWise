@@ -145,7 +145,6 @@ func project(candidate planCandidate, available int64, hasProfile bool, today ti
 	}
 	if result.RemainingPaise == 0 {
 		result.State = "funded"
-		result.EstimatedDate = projectDate(today, 0, terms.Frequency)
 		return result
 	}
 	periods := periodsPerYear(terms.Frequency)
