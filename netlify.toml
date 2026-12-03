@@ -7,3 +7,8 @@ publish = "build"
 NETLIFY = "true"
 NODE_VERSION = "22"
 PNPM_VERSION = "10.28.1"
+
+[functions]
+node_bundler = "esbuild"
+external_node_modules = ["pdf-parse"]
+included_files = ["node_modules/.pnpm/@napi-rs+canvas*/**"]

@@ -1,6 +1,7 @@
 import { parseTable } from '#lib/csv.js';
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
+import { createPdfParser } from './pdf.js';
 import { callGroq, VISION_MODEL } from '../ai/groqClient.js';
 
 export interface RawExtractedDocument {
@@ -76,8 +77,7 @@ export function parseExcel(buffer: Buffer): RawExtractedDocument {
 export async function parsePDF(buffer: Buffer): Promise<PDFExtractionResult> {
 	let rawText: string;
 	try {
-		const { PDFParse } = await import('pdf-parse');
-		const parser = new PDFParse({ data: new Uint8Array(buffer), isEvalSupported: false });
+		const parser = await createPdfParser(buffer);
 		try {
 			const info = await parser.getInfo();
 			if (info.total > 30) throw new Error('Import a PDF with no more than 30 pages.');
@@ -229,8 +229,7 @@ export async function parseScannedPdfWithOcr(
 	buffer: Buffer,
 	fetchFn: typeof fetch = fetch
 ): Promise<RawExtractedDocument> {
-	const { PDFParse } = await import('pdf-parse');
-	const parser = new PDFParse({ data: new Uint8Array(buffer), isEvalSupported: false });
+	const parser = await createPdfParser(buffer);
 	try {
 		const info = await parser.getInfo();
 		if (info.total !== 1) throw new Error('Use a text PDF or upload each scanned page separately.');
