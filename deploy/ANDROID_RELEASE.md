@@ -70,6 +70,8 @@ Increase the version code for every published Android build, regardless of its v
 
 The workflow installs Node 22, Java 21 and Android SDK 36; builds the mobile assets; syncs Capacitor; builds a signed release APK; verifies its signature; and creates a draft release tagged at the exact selected commit. Signature verification establishes signing integrity, not usability or financial correctness.
 
+The Android project uses Android Gradle Plugin 8.13.0 with the Gradle 8.13 wrapper. Keep this pair compatible when updating build tools: AGP 8.x cannot run on Gradle 9.6 or newer because those versions remove an internal API it uses.
+
 The mobile lockfile updates `cross-spawn` within its existing range, and overrides the CLI's vulnerable `tar` dependency with version 8.1.0. Keep the mobile dependency audit passing when updating Capacitor. The workflow stops on high or critical mobile-toolchain advisories.
 
 ## 6. Test and publish

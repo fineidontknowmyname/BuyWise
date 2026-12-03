@@ -67,7 +67,8 @@ jobs:
           name: backend-baseline-results
           path: ${{ runner.temp }}/backend-results.json
           if-no-files-found: error
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - name: Go vulnerability scan
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   web:
     runs-on: ubuntu-latest
