@@ -1,0 +1,9 @@
+[build]
+base = "frontend"
+command = "pnpm run build"
+publish = "build"
+
+[build.environment]
+NETLIFY = "true"
+NODE_VERSION = "22"
+PNPM_VERSION = "10.28.1"
