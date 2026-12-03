@@ -2,12 +2,19 @@
 	import '#lib/styles/workbench.css';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
 	import { formatRupees } from '#lib/money.js';
 	import Modal from '#lib/components/Modal.svelte';
 	import type { PageProps } from './$types';
 	let { data, form }: PageProps = $props();
 	let createOpen = $state(false);
 	const money = $derived(data.money);
+	const savingsConflict = $derived(
+		Boolean(form && 'savingsConflict' in form && form.savingsConflict)
+	);
+	let savingsMode = $state(
+		untrack(() => form?.savingsMode ?? data.money?.savingsSource?.mode ?? 'reported')
+	);
 </script>
 
 <svelte:head><title>My Money | BuyWise</title></svelte:head>
@@ -18,7 +25,6 @@
 			<h1>A clear plan for your money.</h1>
 			<p class="wb-muted">Cover your spending. Save the rest. Build your goals.</p>
 		</div>
-		<button class="btn btn-secondary" onclick={() => (createOpen = true)}>Add account</button>
 	</header>
 	{#if data.error || form?.error}<p class="wb-notice" role="alert">
 			{form?.error ?? data.error}
@@ -31,37 +37,95 @@
 			</p>{/if}
 		<section class="wb-card">
 			<div class="wb-card-head">
-				<h2>Money available now</h2>
-				<span class="wb-badge">Recorded balances</span>
+				<h2>Your savings now</h2>
+				<span class="wb-badge"
+					>{money.savingsSource?.mode === 'reported'
+						? 'Updated by you'
+						: money.savingsSource
+							? 'Selected account'
+							: 'Calculated from accounts'}</span
+				>
 			</div>
 			<div class="wb-metrics">
 				<div class="wb-metric">
-					<span>Account balance today</span><strong>{formatRupees(money.balancePaise)}</strong>
+					<span>Saved so far</span><strong>{formatRupees(money.totalSavingsPaise)}</strong>
 				</div>
 				<div class="wb-metric">
-					<span>Protected for spending</span><strong
-						>{money.configured ? formatRupees(money.protectedPaise) : 'Set your plan below'}</strong
-					>
+					<span>Assigned to goals</span><strong>{formatRupees(money.reservedPaise)}</strong>
 				</div>
 				<div class="wb-metric">
-					<span>Free savings for goals</span><strong
+					<span>Available for a goal</span><strong
 						>{money.reviewRequired
 							? 'Review new month'
-							: money.configured
-								? formatRupees(money.savingsNowPaise)
-								: 'Not calculated'}</strong
+							: formatRupees(money.savingsNowPaise)}</strong
 					>
 				</div>
 			</div>
-			<p class="wb-muted">
-				{formatRupees(money.reservedPaise)} reserved for goals · {formatRupees(
-					money.emergencyPaise
-				)} in emergency accounts.
-			</p>
-			{#if money.cashShortfallPaise > 0}<p class="wb-notice" role="status">
-					Your recorded balance is {formatRupees(money.cashShortfallPaise)} short of protected spending
-					and goal savings. Review spending before adding to goals.
+			<p class="wb-muted">Money already set aside. Your monthly saving plan below is a forecast.</p>
+			<details
+				open={!money.savingsSource || form?.savingsAmount !== undefined}
+				class="savings-update"
+			>
+				<summary>{money.savingsSource ? 'Update savings' : 'Choose how to track savings'}</summary>
+				<form method="POST" action="?/savings" use:enhance>
+					<input type="hidden" name="revision" value={money.revision} />
+					<div class="wb-fields">
+						<label
+							>Track savings<select name="mode" bind:value={savingsMode}
+								><option value="reported">Enter my savings amount</option><option value="account"
+									>Use one recorded account</option
+								></select
+							></label
+						>
+						{#if savingsMode === 'reported'}<label
+								>Current savings (₹)<input
+									name="savingsAmount"
+									inputmode="decimal"
+									value={form?.savingsAmount ??
+										(money.savingsSource?.mode === 'reported' ? money.totalSavingsPaise / 100 : '')}
+									required
+								/></label
+							>
+						{:else}<label
+								>Savings account<select
+									name="accountId"
+									value={form?.savingsAccountId ?? money.savingsSource?.accountId ?? ''}
+									required
+									><option value="">Choose an account</option
+									>{#each data.accounts as account (account.id)}<option value={account.id}
+											>{account.name} · {formatRupees(account.balancePaise)}</option
+										>{/each}</select
+								></label
+							>{/if}
+					</div>
+					<p class="wb-muted">
+						Include money assigned to goals. Daily expense tracking is optional; keep this savings
+						amount current.
+					</p>
+					<label class="confirm"
+						><input type="checkbox" name="confirmed" value="yes" required />This amount excludes
+						bills, everyday spending and emergency money.</label
+					>
+					<button class="btn btn-primary">Save savings</button>
+				</form>
+			</details>
+			{#if money.cashShortfallPaise > 0}<p class="wb-notice" role="alert">
+					Savings are {formatRupees(money.cashShortfallPaise)} short of existing commitments. Review your
+					goal assignments before adding more.
 				</p>{/if}
+			{#if money.reservedPaise > 0}<details class="savings-update" open={savingsConflict}>
+					<summary>Adjust goal assignments</summary>
+					<p class="wb-muted">
+						If your savings have decreased, release the amount from a goal before updating the
+						balance.
+					</p>
+					<div class="wb-actions">
+						<a href={resolve('/goals')}>Review goals & purchase surplus →</a>
+						{#each data.goals.filter((goal) => (goal.status === 'active' || goal.status === 'paused') && (goal.savedAmountPaise ?? 0) > 0) as goal (goal.id)}<a
+								href={resolve('/goals/[id]/plan', { id: goal.id })}>{goal.name} →</a
+							>{/each}
+					</div>
+				</details>{/if}
 		</section>
 		<section class="wb-card">
 			<div class="wb-card-head">
@@ -157,57 +221,76 @@
 					Planned spending exceeds income by {formatRupees(money.monthlyShortfallPaise)}. Reduce
 					spending before committing to monthly goal savings.
 				</p>{/if}
+			{#if money.monthlyOvercommittedPaise > 0}<p class="wb-notice" role="alert">
+					Goal plans exceed your monthly saving capacity by {formatRupees(
+						money.monthlyOvercommittedPaise
+					)}. Lower a goal contribution or adjust your spending plan.
+				</p>{/if}
 			<div class="wb-row">
 				<a href={resolve('/categories')}>Manage spending categories →</a>
 				<p class="wb-muted">Saving this plan does not record income or change your balance.</p>
 			</div>
-			{#if money.configured}<p class="wb-muted">
+			{#if money.configured && !money.savingsSource}<p class="wb-muted">
 					Lower limits apply next month. Current spending stays protected until you explicitly move
 					unused flexible money below.
 				</p>{/if}
 		</section>
 		{#if money.configured}
-			<section class="wb-card">
-				<div class="wb-card-head">
-					<h2>Spending left · {money.period}</h2>
-					<a href={resolve('/expenses')}>Record an expense →</a>
-				</div>
-				<div class="spending-list">
-					{#each money.categories as category (category.categoryId)}
-						<div class="spending-row">
-							<div>
-								<strong>{category.name}</strong>
-								<p class="wb-muted">
-									{category.fixed ? 'Fixed · protected' : 'Flexible'} · Spent {formatRupees(
-										category.spentPaise
-									)}
-								</p>
+			<details class="wb-fold">
+				<summary>Optional spending details</summary>
+				<section class="wb-fold-body">
+					<div class="wb-card-head">
+						<h2>Spending left · {money.period}</h2>
+						<a href={resolve('/expenses')}>Record an expense →</a>
+					</div>
+					<div class="spending-list">
+						{#each money.categories as category (category.categoryId)}
+							<div class="spending-row">
+								<div>
+									<strong>{category.name}</strong>
+									<p class="wb-muted">
+										{category.fixed ? 'Fixed · protected' : 'Flexible'} · Spent {formatRupees(
+											category.spentPaise
+										)}
+									</p>
+								</div>
+								<strong>{formatRupees(category.remainingPaise)} left</strong>
+								{#if !category.fixed && category.remainingPaise > 0}<details>
+										<summary
+											>{money.savingsSource
+												? 'Adjust monthly saving plan'
+												: 'Move to savings'}</summary
+										>
+										<form method="POST" action="?/move" use:enhance class="move-form">
+											<input type="hidden" name="revision" value={money.revision} /><input
+												type="hidden"
+												name="categoryId"
+												value={category.categoryId}
+											/>
+											<label>Amount (₹)<input name="amount" inputmode="decimal" required /></label
+											><label class="confirm"
+												><input
+													type="checkbox"
+													name="confirm"
+													value="yes"
+													required
+												/>{money.savingsSource
+													? "Reduce this category's monthly allowance by this amount."
+													: "Reduce this month's spending allowance by this amount."}</label
+											><button class="btn btn-secondary">Confirm move</button>
+										</form>
+									</details>{/if}
 							</div>
-							<strong>{formatRupees(category.remainingPaise)} left</strong>
-							{#if !category.fixed && category.remainingPaise > 0}<details>
-									<summary>Move to savings</summary>
-									<form method="POST" action="?/move" use:enhance class="move-form">
-										<input type="hidden" name="revision" value={money.revision} /><input
-											type="hidden"
-											name="categoryId"
-											value={category.categoryId}
-										/>
-										<label>Amount (₹)<input name="amount" inputmode="decimal" required /></label
-										><label class="confirm"
-											><input type="checkbox" name="confirm" value="yes" required />Reduce this
-											month's spending allowance by this amount.</label
-										><button class="btn btn-secondary">Confirm move</button>
-									</form>
-								</details>{/if}
-						</div>
-					{/each}
-				</div>
-				<p class="wb-muted">
-					Moving flexible money changes its purpose inside your balance. It does not create income
-					or transfer money between bank accounts.
-				</p>
-			</section>
-			{#if money.period < money.currentPeriod}<section class="wb-card" id="month-review">
+						{/each}
+					</div>
+					<p class="wb-muted">
+						{money.savingsSource
+							? 'Changing an allowance updates planned monthly savings. Update current savings after you actually set money aside.'
+							: 'Moving flexible money changes its purpose inside your balance. It does not create income or transfer money between bank accounts.'}
+					</p>
+				</section>
+			</details>
+			{#if money.reviewRequired}<section class="wb-card" id="month-review">
 					<h2>Review the new month</h2>
 					<p class="wb-muted">
 						Unpaid fixed obligations carry forward. Choose what happens to unused flexible spending.
@@ -233,21 +316,25 @@
 			</div>
 		{/if}
 	{/if}
-	<section class="wb-card">
-		<div class="wb-card-head">
-			<h2>Your accounts</h2>
-			<span class="wb-muted">Transactions stay in their original accounts.</span>
-		</div>
-		<ul class="wb-list">
-			{#each data.accounts as account (account.id)}<li>
-					<a class="wb-row" href={resolve('/accounts/[id]', { id: account.id })}
-						><strong>{account.name}</strong><span>{formatRupees(account.balancePaise)} →</span></a
-					>
-				</li>{:else}<li class="wb-muted">
-					Add an account with its current balance to start.
-				</li>{/each}
-		</ul>
-	</section>
+	<details class="wb-fold">
+		<summary>Accounts & transaction history</summary>
+		<section class="wb-fold-body">
+			<div class="wb-card-head">
+				<h2>Your accounts</h2>
+				<button class="btn btn-secondary" onclick={() => (createOpen = true)}>Add account</button>
+				<span class="wb-muted">Transactions stay in their original accounts.</span>
+			</div>
+			<ul class="wb-list">
+				{#each data.accounts as account (account.id)}<li>
+						<a class="wb-row" href={resolve('/accounts/[id]', { id: account.id })}
+							><strong>{account.name}</strong><span>{formatRupees(account.balancePaise)} →</span></a
+						>
+					</li>{:else}<li class="wb-muted">
+						Add an account with its current balance to start.
+					</li>{/each}
+			</ul>
+		</section>
+	</details>
 </div>
 <Modal open={createOpen} title="Add account" onclose={() => (createOpen = false)}>
 	<form method="POST" action="?/create" class="workbench">
@@ -267,6 +354,18 @@
 </Modal>
 
 <style>
+	.savings-update summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.savings-update form {
+		display: grid;
+		gap: 16px;
+		padding-top: 20px;
+	}
+	.savings-update p {
+		margin-top: 12px;
+	}
 	.allocation-grid {
 		display: grid;
 		grid-template-columns: 1fr 1fr;

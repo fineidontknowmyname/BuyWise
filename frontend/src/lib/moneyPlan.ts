@@ -10,6 +10,9 @@ export type MoneyCategory = {
 };
 
 export type MoneyPlan = {
+	savingsSource: { mode: 'reported' | 'account'; accountId: string } | null;
+	totalSavingsPaise: number;
+	monthlyOvercommittedPaise: number;
 	debtStatus: string;
 	emergencyTargetPaise: number;
 	reviewRequired: boolean;

@@ -63,6 +63,7 @@ func (h *Handler) WithSavingsCommitments(load func(context.Context) (int64, erro
 }
 
 type accountResponse struct {
+	ReportedSavings     bool      `json:"reportedSavings,omitempty"`
 	ID                  string    `json:"id"`
 	Name                string    `json:"name"`
 	OpeningBalancePaise int64     `json:"openingBalancePaise"`
@@ -94,8 +95,12 @@ type transactionResponse struct {
 }
 
 func toAccountResponse(a AccountSummary) accountResponse {
+	name := a.Name
+	if a.ReportedSavings {
+		name = "Your savings"
+	}
 	return accountResponse{
-		ID: a.ID.String(), Name: a.Name, OpeningBalancePaise: a.OpeningBalancePaise,
+		ID: a.ID.String(), Name: name, OpeningBalancePaise: a.OpeningBalancePaise, ReportedSavings: a.ReportedSavings,
 		BalancePaise: a.BalancePaise, CreatedAt: a.CreatedAt,
 	}
 }
@@ -192,6 +197,9 @@ func (h *Handler) createAccount(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) listAccounts(w http.ResponseWriter, r *http.Request) {
 	list, err := h.service.ListAccounts(r.Context())
+	if store, ok := h.service.repo.(*Store); ok && r.URL.Query().Get("includeSavings") == "true" {
+		list, err = store.accountSummaries(r.Context(), nil)
+	}
 	if err != nil {
 		h.fail(w, "list accounts", err)
 		return

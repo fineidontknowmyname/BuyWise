@@ -67,14 +67,18 @@ func (s *Store) PurchaseFinances(ctx context.Context, now time.Time) (PurchaseFi
 	balances := make([]PlanningAccount, 0, len(accounts))
 	for _, account := range accounts {
 		id := account.ID.String()
-		balances = append(balances, PlanningAccount{ID: id, Name: account.Name, BalancePaise: account.BalancePaise, Purpose: purposes[id]})
+		name := account.Name
+		if account.ReportedSavings {
+			name = "Your savings"
+		}
+		balances = append(balances, PlanningAccount{ID: id, Name: name, BalancePaise: account.BalancePaise, Purpose: purposes[id]})
 	}
 	estimate, err := s.profileCapacity(ctx, profile)
 	if err != nil {
 		return PurchaseFinances{}, err
 	}
 	debt := profile.DebtStatus
-	if profile.MoneyPlan != nil {
+	if profile.MoneyPlan != nil || profile.Savings != nil {
 		_, _, protected, err := s.PlanningSnapshot(ctx)
 		if err != nil {
 			return PurchaseFinances{}, err
@@ -91,7 +95,7 @@ func (s *Store) PurchaseFinances(ctx context.Context, now time.Time) (PurchaseFi
 		debt = "none_declared"
 	}
 	return PurchaseFinances{
-		ReviewRequired:  profile.MoneyPlan != nil && profile.MoneyPlan.Period < monthKey(now),
+		ReviewRequired:  profile.Savings == nil && profile.MoneyPlan != nil && profile.MoneyPlan.Period < monthKey(now),
 		ProfileRevision: profile.Revision, DebtStatus: debt, EmergencyTarget: profile.EmergencyTargetPaise,
 		OperatingBuffer: estimate.BufferPaise,
 		MonthlyMargin:   estimate.FixedIncomePaise + estimate.CountedVariablePaise - estimate.CommittedPaise - estimate.DiscretionaryPaise,

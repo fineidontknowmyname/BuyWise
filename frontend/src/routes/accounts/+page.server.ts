@@ -1,27 +1,69 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { apiRequest, type Account } from '#lib/server/api.js';
+import { apiRequest, type Account, type Goal } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { parseSignedRupees, parseRupees } from '#lib/money.js';
 import type { MoneyPlan } from '#lib/moneyPlan.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch }) => {
-	const [result, money] = await Promise.all([
+	const [result, money, goals] = await Promise.all([
 		apiRequest<Account[]>(fetch, apiUrl(), '/accounts'),
-		apiRequest<MoneyPlan>(fetch, apiUrl(), '/money-plan')
+		apiRequest<MoneyPlan>(fetch, apiUrl(), '/money-plan'),
+		apiRequest<Goal[]>(fetch, apiUrl(), '/goals')
 	]);
 	if (!result.ok) {
-		return { accounts: [], money: money.ok ? money.data : null, error: result.error.message };
+		return {
+			accounts: [],
+			goals: goals.ok ? goals.data : [],
+			money: money.ok ? money.data : null,
+			error: result.error.message
+		};
 	}
 	return {
 		accounts: result.data,
+		goals: goals.ok ? goals.data : [],
 		money: money.ok ? money.data : null,
 		error: money.ok ? null : money.error.message
 	};
 };
 
 export const actions: Actions = {
+	savings: async ({ request, fetch }) => {
+		const form = await request.formData();
+		const mode = String(form.get('mode'));
+		const savingsAmount = String(form.get('savingsAmount') ?? '');
+		const savingsAccountId = String(form.get('accountId') ?? '');
+		const amountPaise = mode === 'reported' ? parseRupees(savingsAmount) : undefined;
+		if (amountPaise === null || form.get('confirmed') !== 'yes')
+			return fail(400, {
+				error: 'Enter your savings and confirm that spending and emergency money are excluded.',
+				savingsAmount,
+				savingsMode: mode,
+				savingsAccountId
+			});
+		const result = await apiRequest(fetch, apiUrl(), '/savings', {
+			method: 'PUT',
+			body: JSON.stringify({
+				revision: Number(form.get('revision')),
+				mode,
+				amountPaise,
+				accountId: String(form.get('accountId') ?? ''),
+				confirmed: true
+			})
+		});
+		return result.ok
+			? { success: 'Savings updated. Your monthly forecast is unchanged.' }
+			: fail(result.status, {
+					error: result.error.message,
+					savingsAmount,
+					savingsMode: mode,
+					savingsAccountId,
+					savingsConflict:
+						result.error.code === 'savings_below_allocations' ||
+						result.error.code === 'savings_source_reserved'
+				});
+	},
 	plan: async ({ request, fetch }) => {
 		const form = await request.formData();
 		const incomePaise = parseRupees(String(form.get('income') ?? ''));
@@ -67,7 +109,7 @@ export const actions: Actions = {
 			})
 		});
 		return result.ok
-			? { success: 'Moved to savings. Your account balance stays the same.' }
+			? { success: 'Spending allocation updated. This action does not record a deposit.' }
 			: fail(result.status, { error: result.error.message });
 	},
 	nextMonth: async ({ request, fetch }) => {

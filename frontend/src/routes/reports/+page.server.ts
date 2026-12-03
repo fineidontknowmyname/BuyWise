@@ -15,18 +15,19 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	const month = currentMonth();
 
 	const [accountsRes, budgetRes, goalsRes, productsRes, categoriesRes] = await Promise.all([
-		apiRequest<Account[]>(fetch, apiUrl(), '/accounts'),
+		apiRequest<Account[]>(fetch, apiUrl(), '/accounts?includeSavings=true'),
 		apiRequest<BudgetReport>(fetch, apiUrl(), `/budgets?month=${month}`),
 		apiRequest<Goal[]>(fetch, apiUrl(), '/goals'),
 		apiRequest<Product[]>(fetch, apiUrl(), '/products'),
 		apiRequest<Category[]>(fetch, apiUrl(), '/categories')
 	]);
 
-	const accounts = accountsRes.ok ? accountsRes.data : [];
+	const ledgerAccounts = accountsRes.ok ? accountsRes.data : [];
+	const accounts = ledgerAccounts.filter((account) => !account.reportedSavings);
 	const categories = categoriesRes.ok ? categoriesRes.data : [];
 
 	// Fetch recent transactions for all accounts
-	const txPromises = accounts.map((acc: Account) =>
+	const txPromises = ledgerAccounts.map((acc: Account) =>
 		apiRequest<Transaction[]>(fetch, apiUrl(), `/accounts/${acc.id}/transactions`)
 	);
 	const txResults = await Promise.all(txPromises);

@@ -34,11 +34,23 @@ func (s *Store) PlanningSnapshot(ctx context.Context) (int64, bool, []PlanningAc
 	result := make([]PlanningAccount, 0, len(accounts))
 	for _, account := range accounts {
 		id := account.ID.String()
-		result = append(result, PlanningAccount{ID: id, Name: account.Name, BalancePaise: account.BalancePaise, Purpose: purposes[id]})
+		name := account.Name
+		if account.ReportedSavings {
+			name = "Your savings"
+		}
+		result = append(result, PlanningAccount{ID: id, Name: name, BalancePaise: account.BalancePaise, Purpose: purposes[id]})
 	}
 	estimate, err := s.profileCapacity(ctx, profile)
 	if err != nil {
 		return 0, false, nil, err
+	}
+	if profile.Savings != nil {
+		for i := range result {
+			if result[i].ID != profile.Savings.AccountID && result[i].Purpose != "emergency_reserve" {
+				result[i].ProtectedPaise = result[i].BalancePaise
+			}
+		}
+		return estimate.SafeSavingsPaise, profile.MoneyPlan != nil, result, nil
 	}
 	if profile.MoneyPlan != nil {
 		view, err := s.moneyOverview(ctx, profile, now)

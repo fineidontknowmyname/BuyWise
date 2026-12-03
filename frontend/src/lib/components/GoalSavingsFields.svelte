@@ -53,13 +53,20 @@
 				required
 			/></label
 		>
-		{#if (parseRupees(saved) ?? 0) > 0}<label
-				>Account holding those savings<select name="savingsAccount" required
-					><option value="">Choose account</option>{#each accounts as account (account.id)}<option
-							value={account.id}>{account.name}</option
-						>{/each}</select
-				></label
-			>{/if}
+		{#if (parseRupees(saved) ?? 0) > 0}
+			{#if accounts.length === 1}<input
+					type="hidden"
+					name="savingsAccount"
+					value={accounts[0].id}
+				/>
+				<p>From {accounts[0].name}</p>
+			{:else}<label
+					>Account holding those savings<select name="savingsAccount" required
+						><option value="">Choose account</option>{#each accounts as account (account.id)}<option
+								value={account.id}>{account.name}</option
+							>{/each}</select
+					></label
+				>{/if}{/if}
 	</div>
 	{#if draft.completionDate}<div class="saving-preview">
 			<span>Estimated completion</span><strong

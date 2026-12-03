@@ -150,6 +150,7 @@ export type Decision = {
 };
 
 export type Account = {
+	reportedSavings?: boolean;
 	id: string;
 	name: string;
 	openingBalancePaise: number;

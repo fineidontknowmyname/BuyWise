@@ -27,7 +27,7 @@ func (s *Store) planCandidates(ctx context.Context) ([]planCandidate, error) {
 	db := database.Scoped(ctx, s.pool)
 	rows, err := db.Query(ctx, `SELECT DISTINCT ON (p.goal_id) p.goal_id::text, p.revision, p.mode, p.frequency, p.approved_paise,
         COALESCE(p.first_saving_on::text, ''), p.created_at,
-        COALESCE((SELECT SUM(f.amount_paise)::bigint FROM goals.funding f WHERE f.goal_id=p.goal_id AND f.funding_kind='contribution' AND f.created_at>=p.created_at),0)
+        GREATEST(0,COALESCE((SELECT SUM(f.amount_paise)::bigint FROM goals.funding f WHERE f.goal_id=p.goal_id AND f.funding_kind IN ('contribution','release') AND f.created_at>=p.created_at),0))
         FROM goals.plan_revisions p ORDER BY p.goal_id, p.revision DESC`)
 	if err != nil {
 		return nil, err
@@ -93,6 +93,34 @@ func (s *Store) fundingHistory(ctx context.Context, id uuid.UUID) ([]fundingEntr
 
 func (s *Store) AccountReservations(ctx context.Context) (map[string]int64, error) {
 	return s.reservations(ctx)
+}
+
+type releasableSavings struct {
+	AccountID   string `json:"accountId"`
+	Name        string `json:"name"`
+	AmountPaise int64  `json:"amountPaise"`
+}
+
+func (s *Store) releasableSavings(ctx context.Context, id uuid.UUID, accounts []fundingAccount) ([]releasableSavings, error) {
+	rows, err := database.Scoped(ctx, s.pool).Query(ctx, `SELECT account_id::text,SUM(amount_paise)::bigint FROM goals.funding WHERE goal_id=$1::uuid GROUP BY account_id HAVING SUM(amount_paise)>0 ORDER BY account_id`, id.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []releasableSavings{}
+	for rows.Next() {
+		var item releasableSavings
+		if err := rows.Scan(&item.AccountID, &item.AmountPaise); err != nil {
+			return nil, err
+		}
+		for _, account := range accounts {
+			if account.ID == item.AccountID {
+				item.Name = account.Name
+			}
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
 }
 
 func (s *Store) MonthlyCommitments(ctx context.Context) (int64, error) {

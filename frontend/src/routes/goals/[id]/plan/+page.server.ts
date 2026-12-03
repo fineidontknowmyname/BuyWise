@@ -15,6 +15,7 @@ type Terms = {
 	firstSavingOn: string;
 };
 type Plan = {
+	releasable: { accountId: string; name: string; amountPaise: number }[];
 	goal: Goal & { legacySavedPaise?: number };
 	terms: Terms;
 	capacityPaise: number;
@@ -57,6 +58,27 @@ export const load: PageServerLoad = async ({ params, fetch, url }) => {
 };
 
 export const actions = {
+	release: async ({ params, request, fetch }) => {
+		const form = await request.formData();
+		const amountPaise = parseRupees(field(form, 'amount'));
+		const fundingKey = field(form, 'fundingKey');
+		if (!amountPaise || field(form, 'confirm') !== 'yes')
+			return fail(400, {
+				error: 'Enter an amount and confirm releasing it from this goal.',
+				fundingKey
+			});
+		const result = await apiRequest(fetch, apiUrl(), path(params.id) + '/release', {
+			method: 'POST',
+			body: JSON.stringify({
+				accountId: field(form, 'accountId'),
+				amountPaise,
+				idempotencyKey: fundingKey
+			})
+		});
+		return result.ok
+			? { success: 'Savings released. Your savings balance has not changed.' }
+			: fail(result.status, { error: result.error.message, fundingKey });
+	},
 	terms: async ({ params, request, fetch }) => {
 		const form = await request.formData();
 		const approvedPaise = parseRupees(field(form, 'approved'));

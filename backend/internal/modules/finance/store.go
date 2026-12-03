@@ -24,6 +24,8 @@ const accountSummarySelect = `SELECT a.id::text, a.name, a.opening_balance_paise
 	), 0)::bigint
     + COALESCE((SELECT SUM(amount_paise) FROM finance.transfers WHERE to_account_id = a.id AND ($1::date IS NULL OR occurred_on <= $1::date)), 0)::bigint
     - COALESCE((SELECT SUM(amount_paise) FROM finance.transfers WHERE from_account_id = a.id AND ($1::date IS NULL OR occurred_on <= $1::date)), 0)::bigint
+    + COALESCE((SELECT SUM(delta_paise) FROM finance.savings_adjustments WHERE account_id = a.id AND ($1::date IS NULL OR occurred_on <= $1::date)), 0)::bigint,
+    EXISTS(SELECT 1 FROM finance.reported_savings WHERE account_id = a.id)
 FROM finance.accounts a
 LEFT JOIN finance.transactions t ON t.account_id = a.id AND t.voided_at IS NULL AND ($1::date IS NULL OR t.occurred_on <= $1::date)`
 
@@ -60,7 +62,14 @@ func (s *Store) CreateAccount(ctx context.Context, account Account) error {
 }
 
 func (s *Store) ListAccounts(ctx context.Context) ([]AccountSummary, error) {
-	return s.accountSummaries(ctx, nil)
+	accounts, err := s.accountSummaries(ctx, nil)
+	result := []AccountSummary{}
+	for _, account := range accounts {
+		if !account.ReportedSavings {
+			result = append(result, account)
+		}
+	}
+	return result, err
 }
 
 func (s *Store) accountSummaries(ctx context.Context, day *string) ([]AccountSummary, error) {
@@ -99,7 +108,7 @@ func (s *Store) GetAccount(ctx context.Context, id uuid.UUID) (AccountSummary, e
 func scanAccountSummary(row pgx.Row) (AccountSummary, error) {
 	var summary AccountSummary
 	var id string
-	if err := row.Scan(&id, &summary.Name, &summary.OpeningBalancePaise, &summary.CreatedAt, &summary.BalancePaise); err != nil {
+	if err := row.Scan(&id, &summary.Name, &summary.OpeningBalancePaise, &summary.CreatedAt, &summary.BalancePaise, &summary.ReportedSavings); err != nil {
 		return AccountSummary{}, err
 	}
 	parsed, err := uuid.Parse(id)

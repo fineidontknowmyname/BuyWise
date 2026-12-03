@@ -143,7 +143,7 @@ The [deployment runbook](deploy/README.md) covers the production topology, envir
 
 ## Redesign verification
 
-Migrations through `0019` are required application source and must be included in a checkout or container build. Do not run verification suites against a development or production database: legacy fixtures truncate their own disposable database.
+Migrations through `0020` are required application source and must be included in a checkout or container build. Do not run verification suites against a development or production database: legacy fixtures truncate their own disposable database.
 
 `pnpm verify:sources` checks that the complete migration sequence is present, required migration names match, and Git does not ignore any SQL migration. It also reports migration files that still need inclusion in the eventual commit. CI runs this before applying the schema.
 
@@ -158,3 +158,15 @@ GitHub Actions runs `--baseline`, checks all available backend tests for unexpec
 The verification bundle also contains `Docs/verification/run-phase1.ps1`, a Windows/PowerShell 7 runner for an isolated PostgreSQL 18 cluster. Run it from the restored checkout; set `BUYWISE_PG_BIN` only if PostgreSQL is installed elsewhere. It uses a unique directory, a loopback-only random port, separate legacy fixtures and a restricted runtime role. Initialization/startup have bounded waits and logs, and the runner restores its caller's environment. It never uses the application's environment file or changes an existing database service. A startup timeout is a failed verification attempt, not a database-test pass.
 
 When cluster initialization is unavailable, the bundle's `local-service.go` can use an already configured loopback PostgreSQL service. Run `node --env-file-if-exists=backend/.env scripts/go.mjs run ../Docs/verification/local-service.go`. It requires administrative credentials, connects to the maintenance database, creates two uniquely named disposable databases and its own restricted role, applies/replays migrations, runs the extended gate and removes only its own fixture objects. It does not migrate or query application databases, change existing role passwords, or call live providers. `--check-cleanup` performs a read-only count of remaining Phase 1 fixture objects. No credentials are included in its result artifacts.
+
+## Current savings and monthly planning
+
+My Money separates money already saved from the monthly forecast. Choose either an amount you maintain or one recorded account containing savings only. Daily spending entry is optional with an explicit savings source. Account balances and the reported amount are never added together as goal funds. Existing users keep their recorded-account calculation until they choose an explicit source; switching with outstanding reservations requires releasing or resolving them first.
+
+`PUT /savings` accepts the current profile `revision`, `mode` (`reported` or `account`) and `confirmed: true`. Reported mode requires nonnegative integer `amountPaise`; account mode requires an owned, non-emergency `accountId`. The amount includes money assigned to goals and excludes everyday spending and emergency funds. The response is `204`; a stale revision or lower balance that cannot cover reservations returns `409`. Changing savings does not record salary or alter the monthly forecast.
+
+Reported savings use an internal account and append-only, dated balance adjustments. They do not appear as an additional bank account or as income. Purchase expenses reduce this savings balance normally. `GET /accounts?includeSavings=true` includes marked savings ledgers for report/history consumers; exclude `reportedSavings` rows from physical account totals. The default account list contains recorded accounts only.
+
+`POST /goals/{id}/release` accepts `accountId`, positive integer `amountPaise` and `idempotencyKey`. It releases only that goal's assigned savings from an active or paused goal, does not move cash, and is safe to retry. An identical key with different details returns `409`. Completed-purchase surplus uses the existing purchase allocation workflow. A lower savings report is rejected until the user explicitly resolves conflicting allocations; it never silently reduces other goals.
+
+Migration `0020_explicit_savings.sql` is required before running this application version. It adds RLS-protected reported-savings/adjustment tables and permits validated release entries in goal funding. Existing balances, ledger entries and goal allocations are preserved. Apply the migration and restart the Go backend when updating the local application. Do not revert application code to an older release after recording funding releases; retain the compatible schema/code or restore a consistent backup.

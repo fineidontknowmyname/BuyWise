@@ -60,7 +60,8 @@ type Account struct {
 
 type AccountSummary struct {
 	Account
-	BalancePaise int64
+	BalancePaise    int64
+	ReportedSavings bool
 }
 
 type Category struct {

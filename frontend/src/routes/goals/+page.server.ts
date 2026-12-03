@@ -26,7 +26,25 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 			productId: url.searchParams.get('productId') ?? ''
 		},
 		money: moneyRes.ok ? moneyRes.data : null,
-		accounts: accountsRes.ok ? accountsRes.data : [],
+		accounts:
+			moneyRes.ok && moneyRes.data.savingsSource?.mode === 'reported'
+				? [
+						{
+							id: moneyRes.data.savingsSource.accountId,
+							name: 'Your savings',
+							balancePaise: moneyRes.data.totalSavingsPaise,
+							openingBalancePaise: 0,
+							createdAt: ''
+						}
+					]
+				: accountsRes.ok
+					? accountsRes.data.filter(
+							(account) =>
+								!moneyRes.ok ||
+								!moneyRes.data.savingsSource ||
+								account.id === moneyRes.data.savingsSource.accountId
+						)
+					: [],
 		goals: goalsRes.ok ? goalsRes.data : [],
 		products: productsRes.ok ? productsRes.data : [],
 		error: goalsRes.ok ? null : goalsRes.error.message

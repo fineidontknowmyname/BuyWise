@@ -208,6 +208,43 @@
 							</li>{:else}<li class="wb-muted">No savings reserved yet.</li>{/each}
 					</ul>
 				</details>
+				{#if canEdit && data.plan.fundedPaise > 0}<details class="inline-help">
+						<summary>Release savings from this goal</summary>
+						<p class="wb-muted">
+							Return an assignment to available savings, for example before correcting a lower
+							savings balance. This does not spend or transfer money.
+						</p>
+						<form method="POST" action="?/release" use:enhance class="plan-hint release-form">
+							<input type="hidden" name="fundingKey" value={form?.fundingKey ?? data.fundingKey} />
+							<div class="wb-fields">
+								{#if data.plan.releasable.length === 1}<input
+										type="hidden"
+										name="accountId"
+										value={data.plan.releasable[0].accountId}
+									/>
+									<p class="wb-muted">
+										From {data.plan.releasable[0].name} · {formatRupees(
+											data.plan.releasable[0].amountPaise
+										)} assigned
+									</p>
+								{:else}<label
+										>Savings source<select name="accountId" required
+											><option value="">Choose source</option
+											>{#each data.plan.releasable as source (source.accountId)}<option
+													value={source.accountId}
+													>{source.name} · {formatRupees(source.amountPaise)}</option
+												>{/each}</select
+										></label
+									>{/if}
+								<label>Amount (₹)<input name="amount" inputmode="decimal" required /></label>
+							</div>
+							<label class="wb-check"
+								><input type="checkbox" name="confirm" value="yes" required />Release this amount
+								from the goal.</label
+							>
+							<button class="btn btn-secondary">Release savings</button>
+						</form>
+					</details>{/if}
 			</section>
 			{#if canEdit}<details class="wb-fold">
 					<summary>Edit goal details</summary>
@@ -325,6 +362,10 @@
 </div>
 
 <style>
+	.release-form {
+		display: grid;
+		gap: 16px;
+	}
 	.plan-hint {
 		margin-top: 16px;
 		margin-bottom: 16px;

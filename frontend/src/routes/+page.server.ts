@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		await Promise.all([
 			checkHealth(fetch, base),
 			apiRequest<Goal[]>(fetch, base, '/goals'),
-			apiRequest<Account[]>(fetch, base, '/accounts'),
+			apiRequest<Account[]>(fetch, base, '/accounts?includeSavings=true'),
 			apiRequest<BudgetReport>(fetch, base, '/budgets'),
 			apiRequest<Category[]>(fetch, base, '/categories'),
 			apiRequest<Foundation>(fetch, base, '/financial-profile'),
@@ -46,16 +46,17 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	const decision = milestone
 		? await apiRequest<Decision>(fetch, base, `/goals/${encodeURIComponent(milestone.id)}/decision`)
 		: null;
-	const accounts = accountsRes.ok ? accountsRes.data : [];
+	const ledgerAccounts = accountsRes.ok ? accountsRes.data : [];
+	const accounts = ledgerAccounts.filter((account) => !account.reportedSavings);
 	const budgetReport = budgetsRes.ok ? budgetsRes.data : null;
 	const categories = categoriesRes.ok ? categoriesRes.data : [];
 
 	// Fetch transactions from accounts to show real recent activity
 	let allTransactions: (Transaction & { accountName: string })[] = [];
 	let ledgerComplete = accountsRes.ok;
-	if (accounts.length > 0) {
+	if (ledgerAccounts.length > 0) {
 		const txResults = await Promise.all(
-			accounts.map(async (acc) => {
+			ledgerAccounts.map(async (acc) => {
 				const res = await apiRequest<Transaction[]>(
 					fetch,
 					base,

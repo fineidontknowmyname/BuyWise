@@ -38,6 +38,7 @@ type designatedAccount struct {
 
 func (h foundationHandler) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /money-plan", h.getMoneyPlan)
+	mux.HandleFunc("PUT /savings", h.putSavings)
 	mux.HandleFunc("PUT /money-plan", h.putMoneyPlan)
 	mux.HandleFunc("POST /money-plan/move", h.moveMoney)
 	mux.HandleFunc("POST /money-plan/next-month", h.nextMoneyMonth)
@@ -104,6 +105,14 @@ func (h foundationHandler) getProfile(w http.ResponseWriter, r *http.Request) {
 			ReservedPaise: reservations[a.ID.String()], AvailablePaise: available})
 	}
 	view.EmergencyGapPaise = max(0, profile.EmergencyTargetPaise-view.EmergencySavingsPaise)
+	if profile.Savings != nil {
+		money, err := h.store.moneyOverview(ctx, profile, h.today())
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		view.GeneralSavingsPaise = money.TotalSavingsPaise
+	}
 	httpjson.Write(w, 200, view)
 }
 
@@ -113,12 +122,12 @@ func (h foundationHandler) putProfile(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, loadErr)
 		return
 	}
-	if current.MoneyPlan != nil {
+	if current.MoneyPlan != nil || current.Savings != nil {
 		httpjson.WriteError(w, 409, "money_plan_active", "Update your monthly plan in My Money.")
 		return
 	}
 	var profile financialProfile
-	if httpjson.Decode(w, r, &profile) != nil || profile.MoneyPlan != nil || !profile.validate() {
+	if httpjson.Decode(w, r, &profile) != nil || profile.MoneyPlan != nil || profile.Savings != nil || !profile.validate() {
 		httpjson.WriteError(w, 400, "invalid_profile", "Check the financial assumptions, amount and frequency of each entry.")
 		return
 	}

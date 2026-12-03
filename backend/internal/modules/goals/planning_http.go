@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"selfemi/internal/platform/database"
 	"selfemi/internal/platform/httpjson"
 )
 
@@ -28,18 +29,19 @@ type fundingAccount struct {
 }
 
 type planView struct {
-	Goal                  goalResponse     `json:"goal"`
-	Terms                 planTerms        `json:"terms"`
-	CapacityPaise         int64            `json:"capacityPaise"`
-	OtherGoalsPaise       int64            `json:"otherGoalsPaise"`
-	AvailableMonthlyPaise int64            `json:"availableMonthlyPaise"`
-	ProfileReady          bool             `json:"profileReady"`
-	FundedPaise           int64            `json:"fundedPaise"`
-	BackingAtRisk         bool             `json:"backingAtRisk"`
-	Projection            goalProjection   `json:"projection"`
-	Accounts              []fundingAccount `json:"accounts"`
-	Contributions         []fundingEntry   `json:"contributions"`
-	History               []planTerms      `json:"history"`
+	Releasable            []releasableSavings `json:"releasable"`
+	Goal                  goalResponse        `json:"goal"`
+	Terms                 planTerms           `json:"terms"`
+	CapacityPaise         int64               `json:"capacityPaise"`
+	OtherGoalsPaise       int64               `json:"otherGoalsPaise"`
+	AvailableMonthlyPaise int64               `json:"availableMonthlyPaise"`
+	ProfileReady          bool                `json:"profileReady"`
+	FundedPaise           int64               `json:"fundedPaise"`
+	BackingAtRisk         bool                `json:"backingAtRisk"`
+	Projection            goalProjection      `json:"projection"`
+	Accounts              []fundingAccount    `json:"accounts"`
+	Contributions         []fundingEntry      `json:"contributions"`
+	History               []planTerms         `json:"history"`
 }
 
 func (p *Planner) Register(mux *http.ServeMux) {
@@ -47,6 +49,7 @@ func (p *Planner) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /goals/{id}/plan", p.route(true, p.save))
 	mux.HandleFunc("POST /goals/{id}/plan/preview", p.route(false, p.preview))
 	mux.HandleFunc("POST /goals/{id}/contributions", p.route(true, p.fund))
+	mux.HandleFunc("POST /goals/{id}/release", p.route(true, p.release))
 	mux.HandleFunc("PUT /goals/{id}/lifecycle", p.route(true, p.lifecycle))
 }
 
@@ -131,6 +134,10 @@ func (p *Planner) read(w http.ResponseWriter, r *http.Request, goal Goal) error 
 		return err
 	}
 	out.Contributions, err = p.store.fundingHistory(r.Context(), goal.ID)
+	if err != nil {
+		return err
+	}
+	out.Releasable, err = p.store.releasableSavings(r.Context(), goal.ID, out.Accounts)
 	if err != nil {
 		return err
 	}
@@ -271,4 +278,42 @@ func (p *Planner) fail(w http.ResponseWriter, err error) {
 		p.logger.Error("goal planning request failed", "error", err)
 		httpjson.WriteError(w, 500, "internal_error", "Something went wrong.")
 	}
+}
+
+func (p *Planner) release(w http.ResponseWriter, r *http.Request, goal Goal) error {
+	var input fundingInput
+	if httpjson.Decode(w, r, &input) != nil {
+		httpjson.WriteError(w, 400, "invalid_release", "Choose the savings source and a positive amount to release.")
+		return nil
+	}
+	input.Kind = "topup"
+	if !input.valid() {
+		httpjson.WriteError(w, 400, "invalid_release", "Choose the savings source and a positive amount to release.")
+		return nil
+	}
+	input.Kind = "release"
+	input.AmountPaise = -input.AmountPaise
+	repeated, err := p.store.priorFunding(r.Context(), goal.ID, input)
+	if err != nil {
+		return err
+	}
+	if repeated {
+		w.WriteHeader(204)
+		return nil
+	}
+	if goal.Status != "active" && goal.Status != "paused" {
+		return errPlanUnavailable
+	}
+	var amount int64
+	if err := database.Scoped(r.Context(), p.store.pool).QueryRow(r.Context(), `SELECT COALESCE(SUM(amount_paise),0)::bigint FROM goals.funding WHERE goal_id=$1::uuid AND account_id=$2::uuid`, goal.ID.String(), input.AccountID).Scan(&amount); err != nil {
+		return err
+	}
+	if amount < -input.AmountPaise {
+		return errFundingConflict
+	}
+	if err := p.store.addFunding(r.Context(), goal.ID, input); err != nil {
+		return err
+	}
+	w.WriteHeader(204)
+	return nil
 }

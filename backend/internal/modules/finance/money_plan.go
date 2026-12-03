@@ -41,27 +41,30 @@ type moneyCategory struct {
 }
 
 type moneyView struct {
-	DebtStatus             string          `json:"debtStatus"`
-	EmergencyTargetPaise   int64           `json:"emergencyTargetPaise"`
-	ReviewRequired         bool            `json:"reviewRequired"`
-	PlannedGoalsPaise      int64           `json:"plannedGoalsPaise"`
-	UnassignedMonthlyPaise int64           `json:"unassignedMonthlyPaise"`
-	BalancePaise           int64           `json:"balancePaise"`
-	EmergencyPaise         int64           `json:"emergencyPaise"`
-	Revision               int             `json:"revision"`
-	Configured             bool            `json:"configured"`
-	Period                 string          `json:"period"`
-	CurrentPeriod          string          `json:"currentPeriod"`
-	IncomePaise            int64           `json:"incomePaise"`
-	FixedPaise             int64           `json:"fixedPaise"`
-	FlexiblePaise          int64           `json:"flexiblePaise"`
-	MonthlySavingsPaise    int64           `json:"monthlySavingsPaise"`
-	MonthlyShortfallPaise  int64           `json:"monthlyShortfallPaise"`
-	ProtectedPaise         int64           `json:"protectedPaise"`
-	ReservedPaise          int64           `json:"reservedPaise"`
-	SavingsNowPaise        int64           `json:"savingsNowPaise"`
-	CashShortfallPaise     int64           `json:"cashShortfallPaise"`
-	Categories             []moneyCategory `json:"categories"`
+	SavingsSource             *savingsSource  `json:"savingsSource"`
+	TotalSavingsPaise         int64           `json:"totalSavingsPaise"`
+	MonthlyOvercommittedPaise int64           `json:"monthlyOvercommittedPaise"`
+	DebtStatus                string          `json:"debtStatus"`
+	EmergencyTargetPaise      int64           `json:"emergencyTargetPaise"`
+	ReviewRequired            bool            `json:"reviewRequired"`
+	PlannedGoalsPaise         int64           `json:"plannedGoalsPaise"`
+	UnassignedMonthlyPaise    int64           `json:"unassignedMonthlyPaise"`
+	BalancePaise              int64           `json:"balancePaise"`
+	EmergencyPaise            int64           `json:"emergencyPaise"`
+	Revision                  int             `json:"revision"`
+	Configured                bool            `json:"configured"`
+	Period                    string          `json:"period"`
+	CurrentPeriod             string          `json:"currentPeriod"`
+	IncomePaise               int64           `json:"incomePaise"`
+	FixedPaise                int64           `json:"fixedPaise"`
+	FlexiblePaise             int64           `json:"flexiblePaise"`
+	MonthlySavingsPaise       int64           `json:"monthlySavingsPaise"`
+	MonthlyShortfallPaise     int64           `json:"monthlyShortfallPaise"`
+	ProtectedPaise            int64           `json:"protectedPaise"`
+	ReservedPaise             int64           `json:"reservedPaise"`
+	SavingsNowPaise           int64           `json:"savingsNowPaise"`
+	CashShortfallPaise        int64           `json:"cashShortfallPaise"`
+	Categories                []moneyCategory `json:"categories"`
 }
 
 func monthKey(now time.Time) string { return now.In(businessZone).Format("2006-01") }
@@ -99,13 +102,17 @@ func (s *Store) moneyCapacity(ctx context.Context, plan *monthlyMoneyPlan) (capa
 func (s *Store) moneyOverview(ctx context.Context, profile financialProfile, now time.Time) (moneyView, error) {
 	v := moneyView{Revision: profile.Revision, Configured: profile.MoneyPlan != nil, CurrentPeriod: monthKey(now), Period: monthKey(now), Categories: []moneyCategory{}}
 	v.DebtStatus, v.EmergencyTargetPaise = profile.DebtStatus, profile.EmergencyTargetPaise
+	v.SavingsSource = profile.Savings
 	plan := profile.MoneyPlan
 	if plan == nil {
 		plan = &monthlyMoneyPlan{Period: v.Period, IncomePaise: profile.estimate().FixedIncomePaise}
 	} else {
 		v.Period = plan.Period
 	}
-	v.ReviewRequired = v.Configured && v.Period < v.CurrentPeriod
+	v.ReviewRequired = profile.Savings == nil && v.Configured && v.Period < v.CurrentPeriod
+	if profile.Savings != nil {
+		v.Period = v.CurrentPeriod
+	}
 	estimate, err := s.moneyCapacity(ctx, plan)
 	if err != nil {
 		return v, err
@@ -119,6 +126,7 @@ func (s *Store) moneyOverview(ctx context.Context, profile financialProfile, now
 		}
 	}
 	v.UnassignedMonthlyPaise = max(0, v.MonthlySavingsPaise-v.PlannedGoalsPaise)
+	v.MonthlyOvercommittedPaise = max(0, v.PlannedGoalsPaise-v.MonthlySavingsPaise)
 	categories, err := s.ListCategories(ctx)
 	if err != nil {
 		return v, err
@@ -195,6 +203,9 @@ func (s *Store) moneyOverview(ctx context.Context, profile financialProfile, now
 		}
 		rule.Fixed = rule.Fixed || category.Committed
 		remaining := max(0, rule.AllowancePaise-spent[category.ID])
+		if profile.Savings != nil {
+			remaining = max(0, monthly-currentSpent[category.ID])
+		}
 		v.Categories = append(v.Categories, moneyCategory{moneyRule: rule, Archived: category.Archived, Name: category.Name, MonthlyPaise: monthly, SpentPaise: currentSpent[category.ID], RemainingPaise: remaining})
 		if v.Configured {
 			v.ProtectedPaise += remaining
@@ -225,14 +236,22 @@ func (s *Store) moneyOverview(ctx context.Context, profile financialProfile, now
 	}
 	var cash int64
 	for _, account := range accounts {
-		v.BalancePaise += account.BalancePaise
+		if !account.ReportedSavings {
+			v.BalancePaise += account.BalancePaise
+		}
 		if purposes[account.ID.String()] == "emergency_reserve" {
 			v.EmergencyPaise += max(0, account.BalancePaise)
 			continue
 		}
-		cash += account.BalancePaise
+		if profile.Savings == nil || profile.Savings.AccountID == account.ID.String() {
+			cash += account.BalancePaise
+		}
 		v.ReservedPaise += reserved[account.ID.String()]
 	}
+	if profile.Savings != nil {
+		v.ProtectedPaise = 0
+	}
+	v.TotalSavingsPaise = max(0, cash-v.ProtectedPaise)
 	v.SavingsNowPaise = max(0, cash-v.ProtectedPaise-v.ReservedPaise)
 	if v.ReviewRequired {
 		v.SavingsNowPaise = 0
@@ -406,6 +425,17 @@ func (h foundationHandler) moveMoney(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				rule.AllowancePaise -= input.AmountPaise
+				if profile.Savings != nil {
+					if input.AmountPaise > category.MonthlyPaise {
+						httpjson.WriteError(w, 400, "invalid_move", "Choose an amount within the monthly flexible allowance.")
+						return
+					}
+					id, _ := uuid.Parse(category.CategoryID)
+					if err := h.store.UpsertBudget(r.Context(), Budget{CategoryID: id, LimitPaise: category.MonthlyPaise - input.AmountPaise, UpdatedAt: h.today()}); err != nil {
+						h.fail(w, err)
+						return
+					}
+				}
 				if _, err := h.store.saveProfile(r.Context(), profile); err != nil {
 					h.fail(w, err)
 					return

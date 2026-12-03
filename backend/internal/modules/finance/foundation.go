@@ -24,6 +24,7 @@ type profileItem struct {
 }
 
 type financialProfile struct {
+	Savings               *savingsSource    `json:"savings,omitempty"`
 	MoneyPlan             *monthlyMoneyPlan `json:"moneyPlan,omitempty"`
 	UseCategoryBudgets    bool              `json:"useCategoryBudgets"`
 	BudgetCategoryLinks   map[string]string `json:"budgetCategoryLinks,omitempty"`
@@ -200,6 +201,22 @@ func (s *Store) designate(ctx context.Context, accountID uuid.UUID, purpose stri
 	if err := database.LockPlanning(ctx, s.pool); err != nil {
 		return err
 	}
+	profile, err := s.loadProfile(ctx)
+	if err != nil {
+		return err
+	}
+	if profile.Savings != nil && profile.Savings.AccountID == accountID.String() && purpose != "general_savings" {
+		return errProfileConflict
+	}
+	if purpose != "general_savings" {
+		var reported bool
+		if err := database.Scoped(ctx, s.pool).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM finance.reported_savings WHERE account_id=$1::uuid)`, accountID.String()).Scan(&reported); err != nil {
+			return err
+		}
+		if reported {
+			return errProfileConflict
+		}
+	}
 	tag, err := database.Scoped(ctx, s.pool).Exec(ctx, `INSERT INTO finance.account_designations (account_id, purpose)
         SELECT id, $2 FROM finance.accounts WHERE id = $1::uuid
         ON CONFLICT (user_id, account_id) DO UPDATE SET purpose = EXCLUDED.purpose`, accountID.String(), purpose)
@@ -276,6 +293,15 @@ func (s *Store) createTransfer(ctx context.Context, input transferInput) (transf
 		return transfer{}, false, err
 	}
 	db := database.Scoped(ctx, s.pool)
+	if !input.PurchaseManaged {
+		var reported bool
+		if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM finance.reported_savings WHERE account_id IN ($1::uuid,$2::uuid))`, input.FromAccountID, input.ToAccountID).Scan(&reported); err != nil {
+			return transfer{}, false, err
+		}
+		if reported {
+			return transfer{}, false, ErrAccountNotFound
+		}
+	}
 	tag, err := db.Exec(ctx, `INSERT INTO finance.transfers
 		(from_account_id, to_account_id, amount_paise, occurred_on, note, idempotency_key, purchase_managed)
 		SELECT a.id, b.id, $3, $4::date, $5, $6, $7 FROM finance.accounts a CROSS JOIN finance.accounts b
