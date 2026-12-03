@@ -1,0 +1,158 @@
+name: Android beta release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version name, such as 0.1.0-beta.1
+        required: true
+        default: 0.1.0-beta.1
+        type: string
+      version_code:
+        description: Positive integer; increase for every published Android build
+        required: true
+        default: "1"
+        type: string
+      prerelease:
+        description: Mark the draft as a prerelease
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      PRERELEASE: ${{ inputs.prerelease }}
+      BUYWISE_SERVER_URL: ${{ vars.BUYWISE_SERVER_URL || 'https://buywise33.netlify.app' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Validate release inputs
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const version = process.env.RELEASE_VERSION;
+          assert.match(version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/);
+          assert.ok(version.length <= 80);
+          assert.match(process.env.VERSION_CODE, /^[1-9]\d*$/);
+          assert.ok(Number(process.env.VERSION_CODE) <= 2100000000);
+          const origin = new URL(process.env.BUYWISE_SERVER_URL);
+          assert.equal(origin.protocol, 'https:');
+          assert.ok(!origin.username && !origin.password && !origin.search && !origin.hash);
+          assert.equal(origin.pathname, '/');
+          assert.ok(process.env.PRERELEASE === 'true' || !version.includes('-'));
+          JS
+      - name: Refuse to overwrite an existing release or tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'This release already exists. Choose a new version.'
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$RELEASE_VERSION" \
+            --jq '.[].ref' > "$RUNNER_TEMP/buywise-release-tags"
+          while IFS= read -r existing; do
+            if [ "$existing" = "refs/tags/v$RELEASE_VERSION" ]; then
+              echo 'This tag already exists. Choose a new version.'
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/buywise-release-tags"
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install web and Capacitor dependencies
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          npm ci --prefix mobile
+          npm audit --prefix mobile --audit-level=high
+      - name: Build and sync the Android interface
+        working-directory: frontend
+        run: |
+          pnpm build:mobile
+          npm run sync --prefix mobile
+      - name: Restore private signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BUYWISE_KEYSTORE_BASE64 }}
+          BUYWISE_STORE_PASSWORD: ${{ secrets.BUYWISE_STORE_PASSWORD }}
+          BUYWISE_KEY_ALIAS: ${{ secrets.BUYWISE_KEY_ALIAS }}
+          BUYWISE_KEY_PASSWORD: ${{ secrets.BUYWISE_KEY_PASSWORD }}
+        run: |
+          for variable in KEYSTORE_BASE64 BUYWISE_STORE_PASSWORD BUYWISE_KEY_ALIAS BUYWISE_KEY_PASSWORD; do
+            if [ -z "${!variable}" ]; then
+              echo "Missing signing secret: $variable"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/buywise-release.jks"
+      - name: Build signed release APK
+        working-directory: frontend/mobile/android
+        env:
+          BUYWISE_KEYSTORE: ${{ runner.temp }}/buywise-release.jks
+          BUYWISE_STORE_PASSWORD: ${{ secrets.BUYWISE_STORE_PASSWORD }}
+          BUYWISE_KEY_ALIAS: ${{ secrets.BUYWISE_KEY_ALIAS }}
+          BUYWISE_KEY_PASSWORD: ${{ secrets.BUYWISE_KEY_PASSWORD }}
+        run: |
+          bash ./gradlew --no-daemon :app:assembleRelease \
+            "-PbuywiseVersionName=$RELEASE_VERSION" \
+            "-PbuywiseVersionCode=$VERSION_CODE"
+      - name: Verify signature and prepare downloads
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs \
+            frontend/mobile/android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p release-assets
+          cp frontend/mobile/android/app/build/outputs/apk/release/app-release.apk \
+            "release-assets/BuyWise-$RELEASE_VERSION.apk"
+          (
+            cd release-assets
+            sha256sum "BuyWise-$RELEASE_VERSION.apk" > SHA256SUMS.txt
+          )
+          {
+            printf 'BuyWise Android %s (build %s)\n\n' "$RELEASE_VERSION" "$VERSION_CODE"
+            printf 'Server: %s\nCommit: %s\n\n' "$BUYWISE_SERVER_URL" "$GITHUB_SHA"
+            printf 'Beta companion client: overview, expense entry and optional notification capture. Full website feature parity is not included.\n\n'
+            printf 'Download the APK below. The source ZIP is not an Android installer.\n'
+            printf 'Existing installs require the same signing key and a higher version code. Updates are installed manually.\n'
+            printf 'Test sign-in, restart/session persistence, expenses and upgrades on a real Android device before publishing.\n'
+          } > release-assets/RELEASE_NOTES.md
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=()
+          if [ "$PRERELEASE" = 'true' ]; then options+=(--prerelease); fi
+          gh release create "v$RELEASE_VERSION" \
+            "release-assets/BuyWise-$RELEASE_VERSION.apk" release-assets/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "BuyWise Android $RELEASE_VERSION" \
+            --notes-file release-assets/RELEASE_NOTES.md "${options[@]}"
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/buywise-release.jks"
