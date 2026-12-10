@@ -265,9 +265,22 @@ func (s *Store) CreateTransaction(ctx context.Context, tx Transaction) (Transact
 }
 
 func (s *Store) ListTransactions(ctx context.Context, accountID uuid.UUID) ([]Transaction, error) {
-	rows, err := database.Scoped(ctx, s.pool).Query(ctx,
-		`SELECT `+transactionColumns+` FROM finance.transactions
-		WHERE account_id = $1::uuid ORDER BY occurred_on DESC, id DESC`, accountID.String())
+	return s.listTransactions(ctx, accountID, nil, nil)
+}
+
+func (s *Store) ListTransactionsBetween(ctx context.Context, accountID uuid.UUID, start, end time.Time) ([]Transaction, error) {
+	return s.listTransactions(ctx, accountID, &start, &end)
+}
+
+func (s *Store) listTransactions(ctx context.Context, accountID uuid.UUID, start, end *time.Time) ([]Transaction, error) {
+	query := `SELECT ` + transactionColumns + ` FROM finance.transactions WHERE account_id = $1::uuid`
+	args := []any{accountID.String()}
+	if start != nil && end != nil {
+		query += ` AND occurred_on >= $2::date AND occurred_on < $3::date`
+		args = append(args, *start, *end)
+	}
+	query += ` ORDER BY occurred_on DESC, id DESC`
+	rows, err := database.Scoped(ctx, s.pool).Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list transactions: %w", err)
 	}

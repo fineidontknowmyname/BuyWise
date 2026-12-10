@@ -229,7 +229,13 @@ func (h *Handler) listTransactions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := h.service.ListTransactions(r.Context(), id)
+	var list []Transaction
+	var err error
+	if month := r.URL.Query().Get("month"); month != "" {
+		list, err = h.service.ListTransactionsInMonth(r.Context(), id, month)
+	} else {
+		list, err = h.service.ListTransactions(r.Context(), id)
+	}
 	if err != nil {
 		h.fail(w, "list transactions", err)
 		return

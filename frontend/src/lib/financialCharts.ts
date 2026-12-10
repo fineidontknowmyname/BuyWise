@@ -71,10 +71,9 @@ export function doughnutSegments(items: ChartItem[]) {
 
 export function trendGeometry(points: TrendPoint[], targetPaise = 0) {
 	const sorted = points
-		.filter(
-			(point) => Number.isSafeInteger(point.valuePaise) && Number.isFinite(Date.parse(point.date))
-		)
-		.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+		.map((point) => ({ ...point, timestamp: Date.parse(point.date) }))
+		.filter((point) => Number.isSafeInteger(point.valuePaise) && Number.isFinite(point.timestamp))
+		.sort((a, b) => a.timestamp - b.timestamp);
 	const low = sorted.reduce(
 		(minimum, point) => Math.min(minimum, point.valuePaise),
 		Math.min(0, targetPaise)
@@ -83,8 +82,8 @@ export function trendGeometry(points: TrendPoint[], targetPaise = 0) {
 		(maximum, point) => Math.max(maximum, point.valuePaise),
 		Math.max(1, targetPaise)
 	);
-	const first = Date.parse(sorted[0]?.date ?? '2000-01-01');
-	const last = Date.parse(sorted.at(-1)?.date ?? '2000-01-01');
+	const first = sorted[0]?.timestamp ?? 0;
+	const last = sorted.at(-1)?.timestamp ?? 0;
 	const y = (value: number) => 168 - ((value - low) / (high - low)) * 140;
 	return {
 		low,
@@ -92,10 +91,29 @@ export function trendGeometry(points: TrendPoint[], targetPaise = 0) {
 		targetY: y(targetPaise),
 		points: sorted.map((point) => ({
 			...point,
-			x: last === first ? 300 : 90 + ((Date.parse(point.date) - first) / (last - first)) * 450,
+			x: last === first ? 300 : 90 + ((point.timestamp - first) / (last - first)) * 450,
 			y: y(point.valuePaise)
 		}))
 	};
+}
+
+export function sampleTrend<T extends { valuePaise: number }>(points: T[], limit = 300) {
+	if (points.length <= limit) return points.map((point, index) => ({ point, index }));
+	const result = [{ point: points[0], index: 0 }];
+	const size = Math.ceil((points.length - 2) / Math.max(1, Math.floor((limit - 2) / 2)));
+	for (let start = 1; start < points.length - 1; start += size) {
+		let low = start;
+		let high = start;
+		for (let i = start + 1; i < Math.min(points.length - 1, start + size); i++) {
+			if (points[i].valuePaise < points[low].valuePaise) low = i;
+			if (points[i].valuePaise > points[high].valuePaise) high = i;
+		}
+		for (const index of [...new Set([low, high])].sort((a, b) => a - b)) {
+			result.push({ point: points[index], index });
+		}
+	}
+	result.push({ point: points[points.length - 1], index: points.length - 1 });
+	return result;
 }
 
 export function contributionTrend(

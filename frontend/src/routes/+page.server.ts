@@ -4,13 +4,13 @@ import {
 	type BudgetReport,
 	type Category,
 	type Decision,
-	type Goal,
-	type Transaction
+	type Goal
 } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { checkHealth } from '#lib/server/health.js';
 import { currentMonth, todayInIndia } from '#lib/dates.js';
 import { expenseSummary } from '#lib/financialCharts.js';
+import { monthlyTransactions } from '#lib/server/monthlyTransactions.js';
 import type { ActivityPage, Foundation } from '#lib/workspace.js';
 import type { PageServerLoad } from './$types';
 
@@ -51,28 +51,10 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	const budgetReport = budgetsRes.ok ? budgetsRes.data : null;
 	const categories = categoriesRes.ok ? categoriesRes.data : [];
 
-	// Fetch transactions from accounts to show real recent activity
-	let allTransactions: (Transaction & { accountName: string })[] = [];
-	let ledgerComplete = accountsRes.ok;
-	if (ledgerAccounts.length > 0) {
-		const txResults = await Promise.all(
-			ledgerAccounts.map(async (acc) => {
-				const res = await apiRequest<Transaction[]>(
-					fetch,
-					base,
-					`/accounts/${acc.id}/transactions`
-				);
-				if (res.ok) {
-					return res.data.map((tx) => ({ ...tx, accountName: acc.name }));
-				}
-				ledgerComplete = false;
-				return [];
-			})
-		);
-		allTransactions = txResults.flat().filter((t) => !t.voided);
-	}
-
 	const currentMonthPrefix = budgetReport?.month || currentMonth();
+	const ledger = await monthlyTransactions(fetch, base, ledgerAccounts, currentMonthPrefix);
+	const ledgerComplete = accountsRes.ok && ledger.complete;
+	const allTransactions = ledger.transactions;
 
 	const summary = expenseSummary(allTransactions, categories, currentMonthPrefix, today);
 	const weeks = summary.weeks;
