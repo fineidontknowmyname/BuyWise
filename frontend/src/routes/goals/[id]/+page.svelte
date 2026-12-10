@@ -708,7 +708,9 @@
 				</div>
 
 				{#if historyTab === 'chart'}
-					{#if data.prices && data.prices.length > 0}
+					{#if !data.pricesAvailable}<p role="status">
+							Price history is temporarily unavailable. Reload to try again.
+						</p>{:else if data.prices && data.prices.length > 0}
 						<div class="chart-content-box">
 							<div class="chart-stats-row">
 								<div class="stat-item">
@@ -730,7 +732,11 @@
 									</strong>
 								</div>
 							</div>
-							<PriceTimelineChart prices={data.prices} {targetPricePaise} />
+							<PriceTimelineChart
+								available={data.pricesAvailable}
+								prices={data.prices}
+								{targetPricePaise}
+							/>
 						</div>
 					{:else}
 						<div class="empty-history-box text-center py-6 text-muted">

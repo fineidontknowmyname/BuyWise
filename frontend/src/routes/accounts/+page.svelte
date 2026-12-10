@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
 	import '#lib/styles/workbench.css';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -242,6 +243,19 @@
 				</p>{/if}
 		</section>
 		{#if money.configured}
+			<DoughnutChart
+				title="Planned monthly allocation"
+				description={`${money.period} · saved monthly plan, not actual spending or current savings. A deficit makes allocations exceed income.`}
+				items={[
+					{ id: 'fixed', label: 'Fixed obligations', valuePaise: money.fixedPaise },
+					{ id: 'flexible', label: 'Flexible spending', valuePaise: money.flexiblePaise },
+					{
+						id: 'savings',
+						label: 'Planned savings',
+						valuePaise: Math.max(0, money.monthlySavingsPaise)
+					}
+				]}
+			/>
 			<details class="wb-fold">
 				<summary>Optional spending details</summary>
 				<section class="wb-fold-body">

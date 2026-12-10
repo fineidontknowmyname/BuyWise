@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
 	import { formatDate, formatPercent } from '#lib/format.js';
@@ -240,8 +241,20 @@
 		</section>
 	</div>
 
+	<DoughnutChart
+		title="Expense breakdown"
+		description={`${data.currentMonthPrefix} · recorded expenses through ${formatDate(data.today)}. Includes recorded purchases; excludes voids and future-dated records.`}
+		items={data.expenseBreakdown}
+	/>
+	{#if data.futureExpensePaise}<p class="muted">
+			Future-dated expense records excluded from this breakdown: {formatRupees(
+				data.futureExpensePaise
+			)}.
+		</p>{/if}
 	<div class="overview-grid analytics">
-		<div class="chart"><FinancialChart weeks={data.weeks} /></div>
+		<div class="chart">
+			<FinancialChart weeks={data.weeks} period={data.currentMonthPrefix} through={data.today} />
+		</div>
 		<section class="card budget">
 			<div class="section-heading">
 				<h2>Budget utilization</h2>

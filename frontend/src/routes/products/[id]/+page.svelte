@@ -239,7 +239,11 @@
 					</div>
 				</div>
 
-				<PriceTimelineChart prices={data.prices} targetPricePaise={data.product.targetPricePaise} />
+				<PriceTimelineChart
+					available={data.pricesAvailable}
+					prices={data.prices}
+					targetPricePaise={data.product.targetPricePaise}
+				/>
 			</section>
 
 			<!-- AI Price Analyst Card -->

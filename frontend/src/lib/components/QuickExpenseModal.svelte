@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Modal from '#lib/components/Modal.svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
@@ -130,6 +131,11 @@
 			note = '';
 			if (onsuccess) onsuccess();
 			if (onclose) onclose();
+			try {
+				await invalidateAll();
+			} catch {
+				toast.info('Expense saved. Refresh the page to update your figures.');
+			}
 		} catch (err: unknown) {
 			toast.error(err instanceof Error ? err.message : 'Error creating transaction.');
 		} finally {

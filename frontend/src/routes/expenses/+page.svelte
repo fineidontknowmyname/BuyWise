@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -295,6 +296,19 @@
 			</form>
 			{#if data.accounts === null || data.categories === null}<p class="notice" role="alert">
 					Account or category labels could not load. Reload before adding expenses.
+				</p>{/if}
+			<DoughnutChart
+				title="Expense breakdown"
+				description={`${data.filters.month} · matches the filters above; recorded spending through ${formatDate(data.today)}. Future-dated records are excluded.`}
+				items={data.expenseBreakdown}
+				unavailable={data.chartLimited
+					? 'This view is capped at 500 records or its totals changed during loading. Narrow the filters or reload to get a complete breakdown.'
+					: 'Expense figures are temporarily unavailable.'}
+			/>
+			{#if data.futureExpensePaise}<p class="muted">
+					Future-dated records included in the filtered list total, excluded from the chart: {formatRupees(
+						data.futureExpensePaise
+					)}.
 				</p>{/if}
 			{#if !data.expenses}
 				<div class="empty-state">

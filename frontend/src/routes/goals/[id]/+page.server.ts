@@ -36,6 +36,7 @@ export const load: PageServerLoad = async ({ fetch, params }) => {
 
 	let product: Product | null = null;
 	let prices: PriceObservation[] = [];
+	let pricesAvailable = true;
 	let stats: ProductStats | null = null;
 	let documents: DocumentUpload[] = [];
 
@@ -48,6 +49,7 @@ export const load: PageServerLoad = async ({ fetch, params }) => {
 		]);
 
 		if (productRes.ok) product = productRes.data;
+		pricesAvailable = pricesRes.ok;
 		if (pricesRes.ok) prices = pricesRes.data;
 		if (statsRes.ok) stats = statsRes.data;
 		if (docsRes.ok) documents = docsRes.data;
@@ -69,6 +71,7 @@ export const load: PageServerLoad = async ({ fetch, params }) => {
 		goal,
 		product,
 		prices,
+		pricesAvailable,
 		stats,
 		documents
 	};

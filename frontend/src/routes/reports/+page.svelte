@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
+	import FinancialChart from '#lib/components/FinancialChart.svelte';
 	import { askAssistant, type AssistantAnswer } from '#lib/assistant.js';
 	import AssistantEvidence from '#lib/components/AssistantEvidence.svelte';
 	import { resolve } from '$app/paths';
@@ -165,6 +167,17 @@
 		{/if}
 	</section>
 
+	<DoughnutChart
+		title="Expense breakdown"
+		description={`${data.month} · recorded expenses through ${data.today}. Includes unbudgeted expenses and recorded purchases.`}
+		items={data.expenseBreakdown}
+	/>
+	{#if data.futureExpensePaise}<p>
+			Future-dated expenses excluded from the breakdown and cash flow: {formatRupees(
+				data.futureExpensePaise
+			)}. Budget figures include all dated records in the month.
+		</p>{/if}
+	<FinancialChart weeks={data.weeks} period={data.month} through={data.today} />
 	<div class="reports-layout">
 		<!-- Left: Category Adherence -->
 		<div class="layout-left">
@@ -175,14 +188,15 @@
 				</div>
 
 				{#if !data.budget || data.budget.lines.length === 0}
-					<p class="empty-text">No category budget limits configured for this month.</p>
+					<p class="empty-text">
+						{data.budget
+							? 'No category budget limits configured for this month.'
+							: 'Budget figures are temporarily unavailable.'}
+					</p>
 				{:else}
 					<div class="category-lines-list">
 						{#each data.budget.lines as line (line.categoryId)}
-							{@const linePct =
-								line.limitPaise > 0
-									? Math.min(100, Math.round((line.spentPaise / line.limitPaise) * 100))
-									: 0}
+							{@const linePct = line.limitPaise > 0 ? (line.spentPaise / line.limitPaise) * 100 : 0}
 							{@const isOver = line.spentPaise > line.limitPaise}
 
 							<div class="budget-line-item">
@@ -198,7 +212,13 @@
 									<div
 										class="progress-bar-fill"
 										class:over-budget={isOver}
-										style="width: {formatPercent(linePct)};"
+										role="progressbar"
+										aria-label={`${line.categoryName} budget utilization`}
+										aria-valuemin={0}
+										aria-valuemax={100}
+										aria-valuenow={Math.max(0, Math.min(100, linePct))}
+										aria-valuetext={`${formatPercent(linePct)} · ${formatRupees(line.spentPaise)} of ${formatRupees(line.limitPaise)}`}
+										style:width={Math.max(0, Math.min(100, linePct)) + '%'}
 									></div>
 								</div>
 
@@ -228,7 +248,11 @@
 				</div>
 
 				{#if data.goals.length === 0}
-					<p class="empty-text">No goals recorded yet.</p>
+					<p class="empty-text">
+						{data.goalsAvailable
+							? 'No goals recorded yet.'
+							: 'Goal figures are temporarily unavailable.'}
+					</p>
 				{:else}
 					<div class="goals-mini-list">
 						{#each data.goals as goal (goal.id)}
@@ -251,7 +275,16 @@
 								</div>
 
 								<div class="progress-bar-bg">
-									<div class="progress-bar-fill" style="width: {formatPercent(gPct)};"></div>
+									<div
+										class="progress-bar-fill"
+										role="progressbar"
+										aria-label={`${goal.name} recorded savings`}
+										aria-valuemin={0}
+										aria-valuemax={100}
+										aria-valuenow={gPct}
+										aria-valuetext={`${formatRupees(goal.savedAmountPaise ?? 0)} of ${formatRupees(goal.targetPricePaise ?? 0)}`}
+										style:width={gPct + '%'}
+									></div>
 								</div>
 
 								<div class="mini-footer">

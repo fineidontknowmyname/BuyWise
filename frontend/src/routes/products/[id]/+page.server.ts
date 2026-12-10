@@ -28,6 +28,7 @@ export const load: PageServerLoad = async ({ params, fetch }) => {
 	return {
 		product: productRes.data,
 		prices: pricesRes.ok ? pricesRes.data : [],
+		pricesAvailable: pricesRes.ok,
 		stats: statsRes.ok ? statsRes.data : null,
 		goals: goalsRes.ok ? goalsRes.data : []
 	};

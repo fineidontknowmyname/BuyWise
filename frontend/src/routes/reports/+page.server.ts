@@ -8,7 +8,8 @@ import {
 	type Category
 } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
-import { currentMonth } from '#lib/dates.js';
+import { currentMonth, todayInIndia } from '#lib/dates.js';
+import { expenseSummary } from '#lib/financialCharts.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch }) => {
@@ -44,8 +45,16 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	);
 
 	const totalLiquidPaise = accounts.reduce((acc: number, a: Account) => acc + a.balancePaise, 0);
+	const ledgerComplete = accountsRes.ok && txResults.every((result) => result.ok);
+	const today = todayInIndia();
+	const summary = expenseSummary(allTransactions, categories, month, today);
 
 	return {
+		month,
+		today,
+		expenseBreakdown: ledgerComplete ? summary.items : null,
+		weeks: ledgerComplete ? summary.weeks : null,
+		futureExpensePaise: ledgerComplete ? summary.futurePaise : null,
 		accountsAvailable: accountsRes.ok,
 		goalsAvailable: goalsRes.ok,
 		loadIncomplete:
