@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -14,6 +15,7 @@
 		Search
 	} from '@lucide/svelte';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDate } from '#lib/format.js';
 	import {
 		maxExpenseFileBytes,
 		parseExpenseCSV,
@@ -120,14 +122,7 @@
 		}
 	}
 
-	function displayDate(value: string) {
-		return new Intl.DateTimeFormat('en-IN', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			timeZone: 'Asia/Kolkata'
-		}).format(new Date(value + 'T00:00:00Z'));
-	}
+	const displayDate = formatDate;
 	type Draft = {
 		accountId?: string;
 		categoryId?: string;
@@ -301,6 +296,19 @@
 			</form>
 			{#if data.accounts === null || data.categories === null}<p class="notice" role="alert">
 					Account or category labels could not load. Reload before adding expenses.
+				</p>{/if}
+			<DoughnutChart
+				title="Expense breakdown"
+				description={`${data.filters.month} · matches the filters above; recorded spending through ${formatDate(data.today)}. Future-dated records are excluded.`}
+				items={data.expenseBreakdown}
+				unavailable={data.chartLimited
+					? 'This view is capped at 500 records or its totals changed during loading. Narrow the filters or reload to get a complete breakdown.'
+					: 'Expense figures are temporarily unavailable.'}
+			/>
+			{#if data.futureExpensePaise}<p class="muted">
+					Future-dated records included in the filtered list total, excluded from the chart: {formatRupees(
+						data.futureExpensePaise
+					)}.
 				</p>{/if}
 			{#if !data.expenses}
 				<div class="empty-state">
@@ -948,12 +956,12 @@
 	.modal-actions {
 		justify-content: flex-end;
 	}
-	@media (max-width: 1100px) {
+	@container workspace (max-width: 1100px) {
 		.expense-filters {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
-	@media (max-width: 800px) {
+	@container workspace (max-width: 800px) {
 		.import-layout {
 			grid-template-columns: minmax(0, 1fr);
 		}

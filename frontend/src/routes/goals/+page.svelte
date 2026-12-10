@@ -7,6 +7,7 @@
 	import ProductListingPreview from '#lib/components/ProductListingPreview.svelte';
 	import { fillListingField, listingPrice, type ProductListing } from '#lib/productListing.js';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDate, formatPercent } from '#lib/format.js';
 	import type { PageProps } from './$types';
 	import {
 		Target,
@@ -316,7 +317,9 @@
 										: formatRupees(saved) + ' recorded'}</span
 								>
 								<span class="target-amt"
-									>Target: {formatRupees(target)}{pct === null ? '' : ` (${pct}%)`}</span
+									>Target: {formatRupees(target)}{pct === null
+										? ''
+										: ` (${formatPercent(pct)})`}</span
 								>
 							</div>
 							<p class="progress-note">Funding coverage is checked inside your goal.</p>
@@ -334,7 +337,7 @@
 						{:else}
 							<div class="meta-item">
 								<Calendar size={14} />
-								<span>Added {new Date(goal.createdAt).toLocaleDateString()}</span>
+								<span>Added {formatDate(goal.createdAt)}</span>
 							</div>
 						{/if}
 					</div>

@@ -58,6 +58,14 @@
 	--chart-bar-bg: #ebebe8;
 	--chart-accent: #171717;
 	--chart-accent-2: #c2ae00;
+	--chart-series-0: #2656ad;
+	--chart-series-1: #0f774a;
+	--chart-series-2: #955900;
+	--chart-series-3: #913d9c;
+	--chart-series-4: #b33342;
+	--chart-series-5: #007786;
+	--chart-series-6: #6b5b3e;
+	--chart-series-7: #5955ba;
 
 	/* Shadows */
 	--shadow-sm: none;
@@ -123,6 +131,14 @@
 	--chart-bar-bg: #262625;
 	--chart-accent: #f1f1ee;
 	--chart-accent-2: #fff01f;
+	--chart-series-0: #83b4ff;
+	--chart-series-1: #34d399;
+	--chart-series-2: #fbbf24;
+	--chart-series-3: #e5a0f0;
+	--chart-series-4: #fb8994;
+	--chart-series-5: #63d9e6;
+	--chart-series-6: #d2b590;
+	--chart-series-7: #b5adff;
 
 	/* Shadows */
 	--shadow-sm: none;
@@ -201,7 +217,7 @@ body {
 	font-family: var(--font-body);
 	background-color: var(--background);
 	color: var(--foreground);
-	overflow-x: clip;
+	overflow-wrap: anywhere;
 }
 
 a {
@@ -450,6 +466,8 @@ p {
 		color var(--transition-fast);
 	border: 1px solid transparent;
 	user-select: none;
+	max-width: 100%;
+	white-space: normal;
 }
 
 .btn:focus-visible {
@@ -539,11 +557,12 @@ p {
    ========================================================================== */
 
 .card {
+	min-width: 0;
 	background-color: var(--surface);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-card);
 	box-shadow: var(--shadow-sm);
-	padding: 24px;
+	padding: var(--card-padding);
 	transition:
 		background-color 0.2s ease,
 		border-color 0.2s ease,
@@ -555,6 +574,7 @@ p {
 }
 
 .card-header {
+	flex-wrap: wrap;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -580,12 +600,13 @@ p {
 
 .stat-grid {
 	display: grid;
-	grid-template-columns: repeat(4, 1fr);
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 20px;
 	margin-bottom: 28px;
 }
 
 .stat-card {
+	min-width: 0;
 	background-color: var(--surface);
 	border: 1px solid var(--border);
 	border-radius: 16px;
@@ -715,7 +736,7 @@ p {
 
 .form-row {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 	gap: 16px;
 }
 
@@ -728,6 +749,7 @@ p {
 .input,
 .select,
 .textarea {
+	min-width: 0;
 	width: 100%;
 	height: var(--control-height);
 	padding: 8px 14px;
@@ -787,6 +809,9 @@ p {
    ========================================================================== */
 
 .table-container {
+	min-width: 0;
+	max-width: 100%;
+	overscroll-behavior-inline: contain;
 	width: 100%;
 	overflow-x: auto;
 	border-radius: 12px;
@@ -914,6 +939,7 @@ p {
 }
 
 .modal-footer {
+	flex-wrap: wrap;
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
@@ -998,6 +1024,7 @@ p {
 }
 
 .toast {
+	min-width: 0;
 	pointer-events: auto;
 	display: flex;
 	align-items: center;
@@ -1052,10 +1079,19 @@ p {
 	}
 	.content-container {
 		grid-column: 1;
-		padding: 24px 20px calc(100px + env(safe-area-inset-bottom));
+		padding: 24px max(20px, env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom))
+			max(20px, env(safe-area-inset-left));
 	}
 	.sidebar-container {
 		display: none;
+	}
+	.toast-container {
+		inset: auto max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom))
+			max(16px, env(safe-area-inset-left));
+		align-items: flex-end;
+	}
+	.toast {
+		max-width: min(400px, 100%);
 	}
 }
 
@@ -1068,10 +1104,11 @@ p {
 	}
 	.topbar {
 		height: 64px;
-		padding: 0 16px;
+		padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
 	}
 	.content-container {
-		padding: 20px 16px calc(100px + env(safe-area-inset-bottom));
+		padding: 20px max(16px, env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom))
+			max(16px, env(safe-area-inset-left));
 	}
 	.modal-card {
 		padding: 20px;
@@ -1117,16 +1154,42 @@ p {
 	overflow-wrap: break-word;
 }
 @media (max-width: 640px) {
-	:where(
-		.modal-body input:not([type='checkbox'], [type='radio'], [type='hidden']),
-		.modal-body select,
-		.modal-body textarea
-	) {
-		font-size: 16px;
+	input:not([type='checkbox'], [type='radio'], [type='hidden']),
+	select,
+	textarea {
+		font-size: 16px !important;
 	}
 	.btn {
 		min-height: 44px;
 	}
+}
+
+@container workspace (max-width: 900px) {
+	.stat-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container workspace (max-width: 480px) {
+	.stat-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+:where(.form-group, .form-row > *, .modal-header, .modal-body, fieldset) {
+	min-width: 0;
+}
+
+:where(input, select, textarea)[aria-invalid='true'] {
+	border-color: var(--danger);
+}
+
+:where(.btn, .btn-icon):disabled:hover {
+	transform: none;
+}
+
+:where(input, select, textarea, button, a, summary) {
+	scroll-margin-block: calc(var(--topbar-height, 64px) + 16px) 110px;
 }
 
 .tabular-nums.font-mono {

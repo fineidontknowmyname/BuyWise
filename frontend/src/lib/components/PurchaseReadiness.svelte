@@ -5,6 +5,7 @@
 		typeof window !== 'undefined' && page.url.hash === '#decision-history'
 	);
 	import { formatRupees } from '#lib/money.js';
+	import { formatDateTime } from '#lib/format.js';
 	import type { Decision } from '#lib/server/api.js';
 
 	let {
@@ -30,12 +31,7 @@
 		none_declared: 'No debt recorded'
 	};
 	const money = (paise: number | null) => (paise === null ? 'Unknown' : formatRupees(paise));
-	const dateTime = new Intl.DateTimeFormat('en-IN', {
-		dateStyle: 'medium',
-		timeStyle: 'short',
-		timeZone: 'Asia/Kolkata'
-	});
-	const stamp = (value: string) => dateTime.format(new Date(value));
+	const stamp = (value: string) => formatDateTime(value);
 	const financeStatus = $derived(
 		decision.finance.state === 'READY'
 			? 'Ready'

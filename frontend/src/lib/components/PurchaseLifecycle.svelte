@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDateTime } from '#lib/format.js';
 	import type {
 		PurchaseInput,
 		PurchaseLifecycle,
@@ -52,11 +53,6 @@
 					account.purpose === 'general_savings' || account.purpose === 'emergency_reserve'
 			)
 	);
-	const dateTime = new Intl.DateTimeFormat('en-IN', {
-		dateStyle: 'medium',
-		timeStyle: 'short',
-		timeZone: 'Asia/Kolkata'
-	});
 </script>
 
 {#snippet amounts(summary: PurchaseSummary)}
@@ -204,7 +200,7 @@
 				{#each lifecycle.allocations as allocation, index (index)}
 					<details>
 						<summary
-							>{dateTime.format(new Date(allocation.recordedAt))} · {formatRupees(
+							>{formatDateTime(allocation.recordedAt)} · {formatRupees(
 								allocation.lines.reduce((sum, line) => sum + line.amountPaise, 0)
 							)}</summary
 						>

@@ -71,8 +71,9 @@
 		position: fixed;
 		inset: 0;
 		margin: auto;
-		width: min(640px, calc(100% - 32px));
-		max-height: calc(100dvh - 48px);
+		width: min(640px, calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+		container: dialog / inline-size;
+		max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 		overflow: auto;
 		overscroll-behavior: contain;
 		color: var(--foreground);
@@ -127,7 +128,15 @@
 		}
 		dialog.modal-card {
 			padding: 0;
-			max-height: calc(100dvh - 32px);
+			max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+		}
+	}
+	@container dialog (max-width: 480px) {
+		.modal-body :global(.form-grid-2) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.modal-body :global(.modal-footer) {
+			flex-wrap: wrap;
 		}
 	}
 </style>

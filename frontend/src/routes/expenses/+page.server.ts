@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { fail, redirect } from '@sveltejs/kit';
 import { todayInIndia } from '#lib/dates.js';
+import { expenseSummary } from '#lib/financialCharts.js';
 import { parseRupees } from '#lib/money.js';
 import { apiRequest, type Account, type Category, type Transaction } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
@@ -45,7 +46,24 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 			? apiRequest<ExpenseImport>(fetch, base, '/expenses/imports/' + encodeURIComponent(importId))
 			: Promise.resolve(null)
 	]);
+	const today = todayInIndia();
+	const complete =
+		expenses.ok &&
+		expenses.data.count === expenses.data.items.length &&
+		expenses.data.items.reduce((sum, item) => sum + item.amountPaise, 0) ===
+			expenses.data.totalPaise;
+	const summary = expenses.ok
+		? expenseSummary(
+				expenses.data.items,
+				categories.ok ? categories.data : [],
+				filters.month,
+				today
+			)
+		: null;
 	return {
+		expenseBreakdown: complete && summary ? summary.items : null,
+		chartLimited: expenses.ok && !complete,
+		futureExpensePaise: complete && summary ? summary.futurePaise : null,
 		accounts: accounts.ok ? accounts.data : null,
 		categories: categories.ok ? categories.data.filter((item) => item.kind === 'expense') : null,
 		candidates: candidates.ok ? candidates.data : null,
@@ -55,7 +73,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 		importsError: imports.ok ? null : imports.error.message,
 		selectedImport: selected?.ok ? selected.data : null,
 		selectedImportError: selected && !selected.ok ? selected.error.message : null,
-		today: todayInIndia(),
+		today,
 		requestKey: randomUUID(),
 		filters
 	};

@@ -1,10 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import dns from 'node:dns/promises';
 import { extractProductFromUrl } from './engine.js';
 import { amazonParser } from './retailers/amazon.js';
 import { flipkartParser } from './retailers/flipkart.js';
 import { cromaParser } from './retailers/croma.js';
 import { relianceParser } from './retailers/reliance.js';
 import { appleParser } from './retailers/apple.js';
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('Modular Retailer Parsers', () => {
 	it('Amazon parser extracts product name, price, variant, and specs while ignoring EMI', () => {
@@ -133,6 +136,7 @@ describe('Modular Retailer Parsers', () => {
 
 describe('Hybrid Engine Extraction Flow', () => {
 	it('extracts product via mock fetch with high confidence', async () => {
+		vi.spyOn(dns, 'lookup').mockResolvedValue({ address: '93.184.216.34', family: 4 });
 		const mockHtml = `
 			<!DOCTYPE html>
 			<html>

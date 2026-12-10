@@ -471,7 +471,7 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	@media (max-width: 900px) {
+	@container workspace (max-width: 900px) {
 		.row-fields,
 		.bulk-fields {
 			grid-template-columns: repeat(2, minmax(0, 1fr));

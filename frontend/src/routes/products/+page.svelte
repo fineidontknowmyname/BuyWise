@@ -577,7 +577,7 @@
 
 	.search-box {
 		flex: 1;
-		min-width: 260px;
+		min-width: min(260px, 100%);
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -629,7 +629,7 @@
 
 	.products-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
 		gap: 20px;
 	}
 
@@ -688,13 +688,13 @@
 	}
 
 	.badge-lowest {
-		background-color: var(--success);
-		color: #ffffff;
+		background-color: var(--success-surface);
+		color: var(--success-foreground);
 	}
 
 	.badge-drop {
 		background-color: var(--primary-blue);
-		color: #ffffff;
+		color: var(--primary-foreground);
 	}
 
 	.card-content {
@@ -959,6 +959,26 @@
 	@keyframes spin {
 		to {
 			transform: rotate(360deg);
+		}
+	}
+	.pricing-row,
+	.stats-summary,
+	.card-footer,
+	.modal-tabs,
+	.modal-footer {
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.product-card,
+	.card-content,
+	.category-filter,
+	.filter-select {
+		min-width: 0;
+		max-width: 100%;
+	}
+	@media (max-width: 540px) {
+		.form-grid-2 {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

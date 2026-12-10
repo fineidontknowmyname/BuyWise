@@ -7,6 +7,7 @@
 	import ProductDocumentImport from '#lib/components/ProductDocumentImport.svelte';
 	import { priceRefreshStatus } from '#lib/priceRefresh.js';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDateTime } from '#lib/format.js';
 	import { productPriceSummary } from '#lib/productPrice.js';
 	import type { PriceObservation } from '#lib/server/api.js';
 	import type { PageProps } from './$types';
@@ -64,12 +65,7 @@
 	};
 	const amount = (paise: number | null) => (paise === null ? '' : String(paise / 100));
 	const money = (paise: number | null) => (paise === null ? 'Unavailable' : formatRupees(paise));
-	const stamp = (value: string) =>
-		new Intl.DateTimeFormat('en-IN', {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-			timeZone: 'Asia/Kolkata'
-		}).format(new Date(value));
+	const stamp = formatDateTime;
 </script>
 
 <svelte:head><title>{data.product.name} · Product | BuyWise</title></svelte:head>

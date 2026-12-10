@@ -224,6 +224,33 @@ func (s *Service) ListTransactions(ctx context.Context, accountID uuid.UUID) ([]
 	return s.repo.ListTransactions(ctx, accountID)
 }
 
+func (s *Service) ListTransactionsInMonth(ctx context.Context, accountID uuid.UUID, month string) ([]Transaction, error) {
+	start, err := time.Parse(MonthLayout, month)
+	if err != nil || start.Year() < 1 {
+		return nil, ErrInvalidMonth
+	}
+	if _, err := s.repo.GetAccount(ctx, accountID); err != nil {
+		return nil, err
+	}
+	end := start.AddDate(0, 1, 0)
+	if ranged, ok := s.repo.(interface {
+		ListTransactionsBetween(context.Context, uuid.UUID, time.Time, time.Time) ([]Transaction, error)
+	}); ok {
+		return ranged.ListTransactionsBetween(ctx, accountID, start, end)
+	}
+	list, err := s.repo.ListTransactions(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]Transaction, 0)
+	for _, tx := range list {
+		if !tx.OccurredOn.Before(start) && tx.OccurredOn.Before(end) {
+			filtered = append(filtered, tx)
+		}
+	}
+	return filtered, nil
+}
+
 func (s *Service) VoidTransaction(ctx context.Context, id uuid.UUID, reason string) (Transaction, error) {
 	trimmed := strings.TrimSpace(reason)
 	if utf8.RuneCountInString(trimmed) > MaxReasonLength {

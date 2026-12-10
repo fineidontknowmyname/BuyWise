@@ -49,7 +49,13 @@
 		"backend/internal/app/supporting_flows_integration_test.go",
 		"Docs/verification/phase5-contrast.mjs",
 		"Docs/verification/phase5-browser-probe.mjs",
-		"backend/cmd/recovery-rehearsal/main.go"
+		"backend/cmd/recovery-rehearsal/main.go",
+		"backend/internal/app/monthly_read_integration_test.go",
+		"backend/internal/modules/finance/monthly_read_test.go",
+		"Docs/verification/stabilization.spec.ts",
+		"Docs/verification/financialCharts.spec.ts",
+		"Docs/verification/performance.spec.ts",
+		"Docs/verification/chartBenchmark.spec.ts"
 	],
 	"requiredBackendTests": [
 		"TestIdentityIsolation",
@@ -64,7 +70,10 @@
 		"TestAnchoredSavingSchedule",
 		"TestPurchaseJourneyIntegration",
 		"TestSavingScheduleVectors",
-		"TestSupportingFlowsIntegration"
+		"TestSupportingFlowsIntegration",
+		"TestMonthlyReadIsolation",
+		"TestMonthlyTransactionRange",
+		"TestMonthlyTransactionMemoryCompatibility"
 	],
 	"optionalLiveTests": [
 		"TestLiveProductRetrieval"

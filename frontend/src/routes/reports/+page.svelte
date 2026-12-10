@@ -1,8 +1,11 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
+	import FinancialChart from '#lib/components/FinancialChart.svelte';
 	import { askAssistant, type AssistantAnswer } from '#lib/assistant.js';
 	import AssistantEvidence from '#lib/components/AssistantEvidence.svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatPercent } from '#lib/format.js';
 	import { Sparkles, Wallet, PieChart, Target, ShieldCheck } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
@@ -40,7 +43,8 @@
 		try {
 			aiBriefingText = await askAssistant({ topic: 'budget' });
 		} catch (err) {
-			aiBriefingError = err instanceof Error ? err.message : 'The assistant is temporarily unavailable.';
+			aiBriefingError =
+				err instanceof Error ? err.message : 'The assistant is temporarily unavailable.';
 		} finally {
 			isGeneratingBriefing = false;
 		}
@@ -51,58 +55,66 @@
 	<header class="page-header">
 		<div>
 			<h1 class="page-title">Financial Reports</h1>
-			<p class="page-subtitle">
-				Review spending, budgets, and goal progress.
-			</p>
+			<p class="page-subtitle">Review spending, budgets, and goal progress.</p>
 		</div>
 	</header>
 
 	<!-- KPI Summary Row -->
+	{#if data.loadIncomplete}<p role="alert">
+			Some report figures are temporarily unavailable. Loaded records may be incomplete.
+		</p>{/if}
 	<div class="kpi-grid">
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Liquid Capital</span>
+				<span class="kpi-label">Net account balance</span>
 				<div class="kpi-icon-box bg-primary">
 					<Wallet size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{formatRupees(data.totalLiquidPaise)}</span>
+			<span class="kpi-val"
+				>{data.accountsAvailable ? formatRupees(data.totalLiquidPaise) : 'Unavailable'}</span
+			>
 			<span class="kpi-meta">Across {data.accounts.length} active account(s)</span>
 		</div>
 
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Monthly Spent</span>
+				<span class="kpi-label">Budgeted spending</span>
 				<div class="kpi-icon-box bg-warning">
 					<PieChart size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{formatRupees(totalSpentPaise)}</span>
-			<span class="kpi-meta">{budgetSpentPct}% of limit ({formatRupees(totalLimitPaise)})</span>
+			<span class="kpi-val">{data.budget ? formatRupees(totalSpentPaise) : 'Unavailable'}</span>
+			{#if data.budget}<span class="kpi-meta"
+					>{formatPercent(budgetSpentPct)} of limit ({formatRupees(totalLimitPaise)})</span
+				>{/if}
 		</div>
 
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Discretionary Surplus</span>
+				<span class="kpi-label">Unbudgeted spending</span>
 				<div class="kpi-icon-box bg-success">
 					<ShieldCheck size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{formatRupees(discretionarySurplus)}</span>
-			<span class="kpi-meta text-success">Unallocated buffer</span>
+			<span class="kpi-val">{data.budget ? formatRupees(discretionarySurplus) : 'Unavailable'}</span
+			>
+			<span class="kpi-meta">Recorded expenses outside category budgets</span>
 		</div>
 
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Goals Readiness</span>
+				<span class="kpi-label">Goal funding</span>
 				<div class="kpi-icon-box bg-info">
 					<Target size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{goalsReadinessPct}%</span>
-			<span class="kpi-meta"
-				>{formatRupees(totalGoalsSavedPaise)} of {formatRupees(totalGoalsTargetPaise)}</span
+			<span class="kpi-val"
+				>{data.goalsAvailable ? formatPercent(goalsReadinessPct) : 'Unavailable'}</span
 			>
+			{#if data.goalsAvailable}<span class="kpi-meta"
+					>{formatRupees(totalGoalsSavedPaise)} of {formatRupees(totalGoalsTargetPaise)}</span
+				>{/if}
 		</div>
 	</div>
 
@@ -151,12 +163,21 @@
 				{aiBriefingError}
 			</div>
 		{:else}
-			<p class="briefing-prompt-hint">
-				See how posted spending compares with your saved limits.
-			</p>
+			<p class="briefing-prompt-hint">See how posted spending compares with your saved limits.</p>
 		{/if}
 	</section>
 
+	<DoughnutChart
+		title="Expense breakdown"
+		description={`${data.month} · recorded expenses through ${data.today}. Includes unbudgeted expenses and recorded purchases.`}
+		items={data.expenseBreakdown}
+	/>
+	{#if data.futureExpensePaise}<p>
+			Future-dated expenses excluded from the breakdown and cash flow: {formatRupees(
+				data.futureExpensePaise
+			)}. Budget figures include all dated records in the month.
+		</p>{/if}
+	<FinancialChart weeks={data.weeks} period={data.month} through={data.today} />
 	<div class="reports-layout">
 		<!-- Left: Category Adherence -->
 		<div class="layout-left">
@@ -167,14 +188,15 @@
 				</div>
 
 				{#if !data.budget || data.budget.lines.length === 0}
-					<p class="empty-text">No category budget limits configured for this month.</p>
+					<p class="empty-text">
+						{data.budget
+							? 'No category budget limits configured for this month.'
+							: 'Budget figures are temporarily unavailable.'}
+					</p>
 				{:else}
 					<div class="category-lines-list">
 						{#each data.budget.lines as line (line.categoryId)}
-							{@const linePct =
-								line.limitPaise > 0
-									? Math.min(100, Math.round((line.spentPaise / line.limitPaise) * 100))
-									: 0}
+							{@const linePct = line.limitPaise > 0 ? (line.spentPaise / line.limitPaise) * 100 : 0}
 							{@const isOver = line.spentPaise > line.limitPaise}
 
 							<div class="budget-line-item">
@@ -190,12 +212,18 @@
 									<div
 										class="progress-bar-fill"
 										class:over-budget={isOver}
-										style="width: {linePct}%;"
+										role="progressbar"
+										aria-label={`${line.categoryName} budget utilization`}
+										aria-valuemin={0}
+										aria-valuemax={100}
+										aria-valuenow={Math.max(0, Math.min(100, linePct))}
+										aria-valuetext={`${formatPercent(linePct)} · ${formatRupees(line.spentPaise)} of ${formatRupees(line.limitPaise)}`}
+										style:width={Math.max(0, Math.min(100, linePct)) + '%'}
 									></div>
 								</div>
 
 								<div class="line-footer">
-									<span class="line-pct">{linePct}% utilized</span>
+									<span class="line-pct">{formatPercent(linePct)} utilized</span>
 									{#if isOver}
 										<span class="text-danger font-bold"
 											>Exceeded by {formatRupees(line.spentPaise - line.limitPaise)}</span
@@ -220,7 +248,11 @@
 				</div>
 
 				{#if data.goals.length === 0}
-					<p class="empty-text">No goals recorded yet.</p>
+					<p class="empty-text">
+						{data.goalsAvailable
+							? 'No goals recorded yet.'
+							: 'Goal figures are temporarily unavailable.'}
+					</p>
 				{:else}
 					<div class="goals-mini-list">
 						{#each data.goals as goal (goal.id)}
@@ -243,12 +275,21 @@
 								</div>
 
 								<div class="progress-bar-bg">
-									<div class="progress-bar-fill" style="width: {gPct}%;"></div>
+									<div
+										class="progress-bar-fill"
+										role="progressbar"
+										aria-label={`${goal.name} recorded savings`}
+										aria-valuemin={0}
+										aria-valuemax={100}
+										aria-valuenow={gPct}
+										aria-valuetext={`${formatRupees(goal.savedAmountPaise ?? 0)} of ${formatRupees(goal.targetPricePaise ?? 0)}`}
+										style:width={gPct + '%'}
+									></div>
 								</div>
 
 								<div class="mini-footer">
 									<span>{formatRupees(goal.savedAmountPaise || 0)} saved</span>
-									<span class="font-bold">{gPct}%</span>
+									<span class="font-bold">{formatPercent(gPct)}</span>
 								</div>
 							</div>
 						{/each}
@@ -288,7 +329,7 @@
 
 	.kpi-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 		gap: 16px;
 	}
 
@@ -422,7 +463,7 @@
 		gap: 24px;
 	}
 
-	@media (max-width: 900px) {
+	@container workspace (max-width: 900px) {
 		.reports-layout {
 			grid-template-columns: 1fr;
 		}

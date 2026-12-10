@@ -8,6 +8,7 @@ import {
 } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { parseRupees } from '#lib/money.js';
+import { currentMonth } from '#lib/dates.js';
 import type { MoneyPlan } from '#lib/moneyPlan.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 	const [categoriesRes, budgetsRes, accountsRes, moneyRes] = await Promise.all([
 		apiRequest<Category[]>(fetch, base, '/categories'),
 		apiRequest<BudgetReport>(fetch, base, budgetPath),
-		apiRequest<Account[]>(fetch, base, '/accounts'),
+		apiRequest<Account[]>(fetch, base, '/accounts?includeSavings=true'),
 		apiRequest<MoneyPlan>(fetch, base, '/money-plan')
 	]);
 
@@ -33,7 +34,8 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 	const categorySpending = new Map<string, number>();
 	const categoryTxCount = new Map<string, number>();
 
-	const currentMonthPrefix = budgetReport?.month || new Date().toISOString().slice(0, 7);
+	const currentMonthPrefix = budgetReport?.month || month || currentMonth();
+	let spendingAvailable = accountsRes.ok;
 
 	if (accounts.length > 0) {
 		await Promise.all(
@@ -50,17 +52,20 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 						categoryTxCount.set(tx.categoryId, (categoryTxCount.get(tx.categoryId) || 0) + 1);
 
 						// Month spending
-						if (tx.occurredOn.startsWith(currentMonthPrefix)) {
+						if (tx.kind === 'expense' && tx.occurredOn.startsWith(currentMonthPrefix)) {
 							const current = categorySpending.get(tx.categoryId) || 0;
 							categorySpending.set(tx.categoryId, current + tx.amountPaise);
 						}
 					}
+				} else {
+					spendingAvailable = false;
 				}
 			})
 		);
 	}
 
 	return {
+		spendingAvailable,
 		money: moneyRes.ok ? moneyRes.data : null,
 		categories,
 		budgetReport,
@@ -71,7 +76,9 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 			? categoriesRes.error.message
 			: !budgetsRes.ok
 				? budgetsRes.error.message
-				: null
+				: !spendingAvailable
+					? 'Some expense records are unavailable. Category totals may be incomplete.'
+					: null
 	};
 };
 

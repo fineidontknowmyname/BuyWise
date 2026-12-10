@@ -4,12 +4,13 @@ import {
 	type BudgetReport,
 	type Category,
 	type Decision,
-	type Goal,
-	type Transaction
+	type Goal
 } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { checkHealth } from '#lib/server/health.js';
 import { currentMonth, todayInIndia } from '#lib/dates.js';
+import { expenseSummary } from '#lib/financialCharts.js';
+import { monthlyTransactions } from '#lib/server/monthlyTransactions.js';
 import type { ActivityPage, Foundation } from '#lib/workspace.js';
 import type { PageServerLoad } from './$types';
 
@@ -50,51 +51,15 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	const budgetReport = budgetsRes.ok ? budgetsRes.data : null;
 	const categories = categoriesRes.ok ? categoriesRes.data : [];
 
-	// Fetch transactions from accounts to show real recent activity
-	let allTransactions: (Transaction & { accountName: string })[] = [];
-	let ledgerComplete = accountsRes.ok;
-	if (ledgerAccounts.length > 0) {
-		const txResults = await Promise.all(
-			ledgerAccounts.map(async (acc) => {
-				const res = await apiRequest<Transaction[]>(
-					fetch,
-					base,
-					`/accounts/${acc.id}/transactions`
-				);
-				if (res.ok) {
-					return res.data.map((tx) => ({ ...tx, accountName: acc.name }));
-				}
-				ledgerComplete = false;
-				return [];
-			})
-		);
-		allTransactions = txResults.flat().filter((t) => !t.voided);
-	}
-
 	const currentMonthPrefix = budgetReport?.month || currentMonth();
+	const ledger = await monthlyTransactions(fetch, base, ledgerAccounts, currentMonthPrefix);
+	const ledgerComplete = accountsRes.ok && ledger.complete;
+	const allTransactions = ledger.transactions;
 
-	let monthlyIncomePaise = 0;
-	let monthlyExpensePaise = 0;
-	const [year, month] = currentMonthPrefix.split('-').map(Number);
-	const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-	const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, index) => ({
-		label: `Days ${index * 7 + 1}â€“${Math.min(days, index * 7 + 7)}`,
-		income: 0,
-		expenses: 0
-	}));
-
-	for (const tx of allTransactions) {
-		if (tx.occurredOn.startsWith(currentMonthPrefix) && tx.occurredOn <= today) {
-			const week = weeks[Math.floor((Number(tx.occurredOn.slice(-2)) - 1) / 7)];
-			if (tx.kind === 'income') {
-				monthlyIncomePaise += tx.amountPaise;
-				week.income += tx.amountPaise;
-			} else if (tx.kind === 'expense') {
-				monthlyExpensePaise += tx.amountPaise;
-				week.expenses += tx.amountPaise;
-			}
-		}
-	}
+	const summary = expenseSummary(allTransactions, categories, currentMonthPrefix, today);
+	const weeks = summary.weeks;
+	const monthlyIncomePaise = summary.incomePaise;
+	const monthlyExpensePaise = summary.expensePaise;
 
 	const totalSavingsPaise = goals.reduce((sum, g) => sum + (g.savedAmountPaise || 0), 0);
 	const totalLiquidBalancePaise = accounts.reduce((sum, a) => sum + a.balancePaise, 0);
@@ -103,6 +68,8 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		today,
 		hour,
 		weeks: ledgerComplete ? weeks : null,
+		expenseBreakdown: ledgerComplete ? summary.items : null,
+		futureExpensePaise: ledgerComplete ? summary.futurePaise : null,
 		accountsAvailable: accountsRes.ok,
 		goalsAvailable: goalsRes.ok,
 		foundation: foundation.ok ? foundation.data : null,

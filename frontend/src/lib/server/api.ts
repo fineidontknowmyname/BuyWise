@@ -204,37 +204,51 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; 
 
 const unreachable: ApiError = {
 	code: 'api_unreachable',
-	message: 'The BuyWise API is not reachable. Is it running?'
+	message: 'BuyWise could not connect. Please try again shortly.'
 };
 
 export async function apiRequest<T>(
 	fetchFn: typeof fetch,
 	baseUrl: string,
 	path: string,
-	init?: RequestInit
+	init?: RequestInit,
+	timeoutMs = 5000
 ): Promise<ApiResult<T>> {
-	let response: Response;
-	try {
-		response = await fetchFn(`${baseUrl}${path}`, {
-			...init,
-			headers: { 'Content-Type': 'application/json', ...init?.headers },
-			signal: init?.signal ?? AbortSignal.timeout(5000)
-		});
-	} catch {
-		return { ok: false, status: 503, error: unreachable };
-	}
-
-	const body = await response.json().catch(() => undefined);
-	if (response.ok) {
-		return { ok: true, data: body as T };
-	}
-	const error = (body as { error?: ApiError } | undefined)?.error;
-	return {
-		ok: false,
-		status: response.status,
-		error: error ?? {
-			code: 'unexpected_response',
-			message: 'The API returned an unexpected response.'
+	const attempts = (init?.method ?? 'GET').toUpperCase() === 'GET' ? 2 : 1;
+	const headers = new Headers(init?.headers);
+	if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+	for (let attempt = 0; attempt < attempts; attempt++) {
+		if (init?.signal?.aborted) break;
+		try {
+			const deadline = AbortSignal.timeout(timeoutMs);
+			const response = await fetchFn(`${baseUrl.replace(/\/$/, '')}${path}`, {
+				...init,
+				headers,
+				signal: init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline
+			});
+			if ([502, 503, 504].includes(response.status) && attempt + 1 < attempts) {
+				await response.body?.cancel();
+				continue;
+			}
+			const body = await response.json().catch(() => undefined);
+			if (response.ok && (body !== undefined || response.status === 204)) {
+				return { ok: true, data: body as T };
+			}
+			const error = (body as { error?: ApiError } | undefined)?.error;
+			return {
+				ok: false,
+				status: response.ok ? 502 : response.status,
+				error:
+					error && typeof error.code === 'string' && typeof error.message === 'string'
+						? error
+						: {
+								code: 'unexpected_response',
+								message: 'BuyWise received an incomplete response. Please try again shortly.'
+							}
+			};
+		} catch {
+			if (attempt + 1 === attempts || init?.signal?.aborted) break;
 		}
-	};
+	}
+	return { ok: false, status: 503, error: unreachable };
 }

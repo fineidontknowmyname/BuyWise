@@ -89,7 +89,8 @@
 		try {
 			aiAnalysisText = await askAssistant({ topic: 'price', productId: data.product.id });
 		} catch (err) {
-			aiAnalysisError = err instanceof Error ? err.message : 'The assistant is temporarily unavailable.';
+			aiAnalysisError =
+				err instanceof Error ? err.message : 'The assistant is temporarily unavailable.';
 		} finally {
 			isAnalyzing = false;
 		}
@@ -238,7 +239,11 @@
 					</div>
 				</div>
 
-				<PriceTimelineChart prices={data.prices} targetPricePaise={data.product.targetPricePaise} />
+				<PriceTimelineChart
+					available={data.pricesAvailable}
+					prices={data.prices}
+					targetPricePaise={data.product.targetPricePaise}
+				/>
 			</section>
 
 			<!-- AI Price Analyst Card -->
@@ -878,7 +883,7 @@
 		gap: 24px;
 	}
 
-	@media (max-width: 900px) {
+	@container workspace (max-width: 900px) {
 		.details-grid {
 			grid-template-columns: 1fr;
 		}
@@ -1264,6 +1269,28 @@
 	@keyframes spin {
 		to {
 			transform: rotate(360deg);
+		}
+	}
+	.top-nav,
+	.header-actions,
+	.hero-badges,
+	.modal-footer {
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.hero-details,
+	.grid-left,
+	.grid-right {
+		min-width: 0;
+	}
+	@container workspace (max-width: 640px) {
+		.product-hero-card {
+			flex-direction: column;
+		}
+	}
+	@media (max-width: 540px) {
+		.form-grid-2 {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

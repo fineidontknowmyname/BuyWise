@@ -1,9 +1,13 @@
 <script lang="ts">
+	import TrendChart from '#lib/components/TrendChart.svelte';
+	import ProgressChart from '#lib/components/ProgressChart.svelte';
+	import { contributionTrend } from '#lib/financialCharts.js';
 	import '#lib/styles/workbench.css';
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDate } from '#lib/format.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -31,11 +35,7 @@
 	);
 
 	const displayDate = (date: string | null | undefined) =>
-		date
-			? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(
-					new Date(date + 'T12:00:00Z')
-				)
-			: 'Set a contribution';
+		date ? formatDate(date) : 'Set a contribution';
 </script>
 
 <svelte:head><title>{data.plan.goal.name} · Saving plan | BuyWise</title></svelte:head>
@@ -100,6 +100,30 @@
 			>
 		</div>
 	</section>
+	<ProgressChart
+		title="Reserved goal progress"
+		description="Recorded reserved savings. Funding progress is separate from purchase readiness."
+		items={[
+			{
+				id: data.id,
+				label: data.plan.goal.name,
+				valuePaise: data.plan.fundedPaise,
+				targetPaise: data.plan.goal.targetPricePaise ?? 0
+			}
+		]}
+	/>
+	<TrendChart
+		title="Recorded savings changes"
+		description="Running reserved balance over the most recent 100 changes. The opening balance includes earlier changes and any legacy savings. Releases reduce the line. Future contributions are not plotted."
+		points={contributionTrend(data.plan.contributions, data.plan.fundedPaise, data.today)}
+		targetPaise={data.plan.goal.targetPricePaise ?? 0}
+	/>
+	<p class="wb-muted">
+		{#if data.plan.projection.estimatedDate}Projected completion: {displayDate(
+				data.plan.projection.estimatedDate
+			)} · depends on the saved contribution plan; future money is not recorded progress.{:else}No
+			completion forecast is available for the current plan.{/if}
+	</p>
 	<div class="wb-columns">
 		<div class="wb-stack">
 			{#if canEdit && data.plan.profileReady}{#key data.id}

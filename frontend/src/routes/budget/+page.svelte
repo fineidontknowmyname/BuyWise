@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatPercent } from '#lib/format.js';
 	import { SvelteMap } from 'svelte/reactivity';
 	import Modal from '#lib/components/Modal.svelte';
 	import type { PageProps } from './$types';
@@ -186,7 +187,7 @@
 				></div>
 			</div>
 			<div class="card-caption">
-				<span>{budgetStats.overallPct}% allocated used</span>
+				<span>{formatPercent(budgetStats.overallPct)} allocated used</span>
 			</div>
 		</div>
 
@@ -353,11 +354,14 @@
 					{#each displayedCategories as cat (cat.id)}
 						{@const catType = getCategoryType(cat)}
 						{@const line = budgetLineMap.get(cat.id)}
-						{@const spentPaise = line?.spentPaise ?? (data.spendingMap?.[cat.id] || 0)}
+						{@const spentPaise =
+							line?.spentPaise ?? (data.spendingAvailable ? data.spendingMap?.[cat.id] || 0 : null)}
 						{@const limitPaise = line?.limitPaise}
 						{@const hasLimit = limitPaise !== undefined && limitPaise > 0}
-						{@const remainingPaise = hasLimit ? limitPaise - spentPaise : null}
-						{@const pct = hasLimit ? Math.round((spentPaise / limitPaise) * 100) : null}
+						{@const remainingPaise =
+							hasLimit && spentPaise !== null ? limitPaise - spentPaise : null}
+						{@const pct =
+							hasLimit && spentPaise !== null ? Math.round((spentPaise / limitPaise) * 100) : null}
 
 						{@const txCount = data.txCountMap?.[cat.id] || 0}
 
@@ -410,7 +414,7 @@
 
 							<!-- Amount Spent This Month -->
 							<td class="tabular-nums font-mono">
-								{spentPaise > 0 ? formatRupees(spentPaise) : '₹0'}
+								{spentPaise === null ? 'Unavailable' : formatRupees(spentPaise)}
 							</td>
 
 							<!-- Remaining Amount -->
@@ -442,7 +446,7 @@
 											class:badge-warning={pct >= 75 && pct <= 95}
 											class:badge-danger={pct > 95}
 										>
-											{pct}%
+											{formatPercent(pct)}
 										</span>
 									</div>
 								{:else}
@@ -500,7 +504,7 @@
 									{/if}
 
 									<!-- Delete (only enabled if 0 transactions) -->
-									{#if txCount === 0}
+									{#if txCount === 0 && data.spendingAvailable}
 										<button
 											type="button"
 											class="action-btn delete"
@@ -1248,6 +1252,27 @@
 			align-items: flex-start;
 		}
 		.search-input {
+			width: 100%;
+		}
+	}
+	@container workspace (max-width: 900px) {
+		.budget-overview-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@container workspace (max-width: 480px) {
+		.budget-overview-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.budget-overview-grid > * {
+		min-width: 0;
+	}
+	.filter-chip {
+		min-height: var(--control-height);
+	}
+	@media (max-width: 640px) {
+		.search-box {
 			width: 100%;
 		}
 	}

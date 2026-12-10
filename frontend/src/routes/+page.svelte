@@ -1,6 +1,8 @@
 <script lang="ts">
+	import DoughnutChart from '#lib/components/DoughnutChart.svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDate, formatPercent } from '#lib/format.js';
 	import FinancialChart from '#lib/components/FinancialChart.svelte';
 	import ActivityList from '#lib/components/ActivityList.svelte';
 	import QuickExpenseModal from '#lib/components/QuickExpenseModal.svelte';
@@ -14,12 +16,7 @@
 	const greeting = $derived(
 		data.hour < 12 ? 'Good morning' : data.hour < 17 ? 'Good afternoon' : 'Good evening'
 	);
-	const date = $derived(
-		new Intl.DateTimeFormat('en-IN', {
-			dateStyle: 'full',
-			timeZone: 'Asia/Kolkata'
-		}).format(new Date(data.today + 'T00:00:00Z'))
-	);
+	const date = $derived(formatDate(data.today, 'full'));
 	const capacity = $derived(
 		data.foundation?.profile.moneyPlan ? data.foundation.capacity.safeSavingsPaise : null
 	);
@@ -168,7 +165,7 @@
 			{#if !data.goalsAvailable}
 				<p class="muted">Purchase goals are temporarily unavailable.</p>
 			{:else if !data.goals.length}
-				<p class="muted">Create a goal to track your savings and see when youâ€™re ready to buy.</p>
+				<p class="muted">Create a goal to track your savings and see when you're ready to buy.</p>
 			{:else}
 				<ul class="goal-list">
 					{#each data.goals.slice(0, 4) as goal (goal.id)}
@@ -178,7 +175,9 @@
 							target > 0 ? Math.max(0, Math.min(100, Math.round((saved / target) * 100))) : 0}
 						<li>
 							<a class="goal" href={resolve('/goals/[id]', { id: goal.id })}>
-								<span class="goal-title"><strong>{goal.name}</strong><span>{percent}%</span></span>
+								<span class="goal-title"
+									><strong>{goal.name}</strong><span>{formatPercent(percent)}</span></span
+								>
 								<span class="progress-track" aria-hidden="true"
 									><span style:width={percent + '%'}></span></span
 								>
@@ -242,8 +241,20 @@
 		</section>
 	</div>
 
+	<DoughnutChart
+		title="Expense breakdown"
+		description={`${data.currentMonthPrefix} · recorded expenses through ${formatDate(data.today)}. Includes recorded purchases; excludes voids and future-dated records.`}
+		items={data.expenseBreakdown}
+	/>
+	{#if data.futureExpensePaise}<p class="muted">
+			Future-dated expense records excluded from this breakdown: {formatRupees(
+				data.futureExpensePaise
+			)}.
+		</p>{/if}
 	<div class="overview-grid analytics">
-		<div class="chart"><FinancialChart weeks={data.weeks} /></div>
+		<div class="chart">
+			<FinancialChart weeks={data.weeks} period={data.currentMonthPrefix} through={data.today} />
+		</div>
 		<section class="card budget">
 			<div class="section-heading">
 				<h2>Budget utilization</h2>
@@ -260,7 +271,7 @@
 				</p>
 				<div
 					class="progress-track budget-progress"
-					aria-label="Budget utilization: {budgetUtilization}%"
+					aria-label="Budget utilization: {formatPercent(budgetUtilization)}"
 				>
 					<span style:width={budgetUtilization + '%'}></span>
 				</div>
@@ -620,12 +631,12 @@
 		overflow-wrap: anywhere;
 	}
 
-	@media (max-width: 850px) {
+	@container workspace (max-width: 850px) {
 		.overview-grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
-	@media (max-width: 700px) {
+	@container workspace (max-width: 700px) {
 		.summary-strip {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}

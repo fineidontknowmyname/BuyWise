@@ -1,10 +1,32 @@
 ﻿<script lang="ts">
 	import { Eye, EyeOff } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { waitForService } from '#lib/readiness.js';
 	import type { PageProps } from './$types';
 	let { form }: PageProps = $props();
 	let registering = $state(false);
 	let passwordVisible = $state(false);
+	let submitting = $state(false);
+	let connecting = $state(false);
+	let connectionError = $state('');
+	let signInController: AbortController | undefined;
 	const register = $derived(form?.register ?? registering);
+	onMount(() => {
+		const controller = new AbortController();
+		connecting = true;
+		void fetch(resolve('/health'), {
+			cache: 'no-store',
+			signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)])
+		})
+			.catch(() => undefined)
+			.finally(() => (connecting = false));
+		return () => {
+			controller.abort();
+			signInController?.abort();
+		};
+	});
 </script>
 
 <main class="auth">
@@ -12,7 +34,40 @@
 		<p class="wordmark">BuyWise<span>.</span></p>
 		<h1>{register ? 'Create your account' : 'Sign in to BuyWise'}</h1>
 		{#if form?.message}<p role="alert">{form.message}</p>{/if}
-		<form method="POST">
+		{#if connectionError}<p role="alert">{connectionError}</p>{/if}
+		<p role="status" aria-live="polite">
+			{#if submitting}Connecting securely. Keep this page open while BuyWise starts.
+			{:else if connecting}Connecting to BuyWise…{/if}
+		</p>
+		<form
+			method="POST"
+			aria-busy={submitting}
+			use:enhance={async ({ cancel, controller }) => {
+				if (submitting) {
+					cancel();
+					return;
+				}
+				submitting = true;
+				connectionError = '';
+				registering = register;
+				form = null;
+				signInController = controller;
+				if (!(await waitForService(fetch, resolve('/health'), controller.signal, 90_000))) {
+					cancel();
+					submitting = false;
+					connectionError = 'BuyWise is taking longer to connect. Please try again shortly.';
+					return;
+				}
+				return async ({ update }) => {
+					try {
+						await update({ reset: false });
+					} finally {
+						submitting = false;
+						signInController = undefined;
+					}
+				};
+			}}
+		>
 			<label
 				>Email <input
 					type="email"
@@ -53,12 +108,18 @@
 				</div>
 				{#if register}<small id="password-hint">Use at least 8 characters.</small>{/if}
 			</div>
-			<button class="primary" name="intent" value={register ? 'register' : 'login'}>
-				{register ? 'Create account' : 'Sign in'}
+			<button
+				class="primary"
+				name="intent"
+				value={register ? 'register' : 'login'}
+				disabled={submitting}
+			>
+				{submitting ? 'Please wait…' : register ? 'Create account' : 'Sign in'}
 			</button>
 		</form>
 		<button
 			class="switch"
+			disabled={submitting}
 			type="button"
 			onclick={() => {
 				registering = !register;
@@ -77,24 +138,23 @@
 		display: grid;
 		place-items: center;
 		padding: 1.25rem;
-		color: #0d0d0d;
-		background: #f4f4f2;
-		font-family: Geist, system-ui, sans-serif;
+		color: var(--foreground);
+		background: var(--background);
+		font-family: var(--font-body);
 	}
 	.card {
 		width: min(100%, 26rem);
-		padding: 2rem;
-		border: 1px solid #dadad6;
+		padding: clamp(1rem, 5vw, 2rem);
+		min-width: 0;
+		border: 1px solid var(--border);
 		border-radius: 22px;
-		background: #fff;
+		background: var(--surface);
 	}
 	.wordmark {
-		font:
-			600 1.2rem Inconsolata,
-			monospace;
+		font: 600 1.2rem var(--font-body);
 	}
 	.wordmark span {
-		color: #aca000;
+		color: var(--brand-dot);
 	}
 	h1 {
 		font-size: 1.75rem;
@@ -118,7 +178,7 @@
 	}
 	input {
 		width: 100%;
-		border: 1px solid #dadad6;
+		border: 1px solid var(--border);
 		padding: 0.5rem 0.65rem;
 		background: transparent;
 		color: inherit;
@@ -148,8 +208,8 @@
 	}
 	.primary {
 		border: 0;
-		background: #fff01f;
-		color: #0d0d0d;
+		background: var(--accent);
+		color: var(--accent-foreground);
 		font-weight: 600;
 	}
 	.switch {
@@ -171,19 +231,6 @@
 	:focus-visible {
 		outline: 2px solid currentColor;
 		outline-offset: 3px;
-	}
-	@media (prefers-color-scheme: dark) {
-		.auth {
-			background: #0b0b0b;
-			color: #f1f1ee;
-		}
-		.card {
-			background: #141414;
-		}
-		.card,
-		input {
-			border-color: #2a2a28;
-		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		button {

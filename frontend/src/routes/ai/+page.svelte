@@ -619,7 +619,7 @@
 			transform: rotate(360deg);
 		}
 	}
-	@media (max-width: 900px) {
+	@container workspace (max-width: 900px) {
 		.prompt-grid {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}

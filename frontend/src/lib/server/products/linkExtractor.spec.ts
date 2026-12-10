@@ -1,9 +1,12 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import dns from 'node:dns/promises';
 import {
 	extractProductFromUrl,
 	isPrivateOrRestrictedIp,
 	normalizeProductUrl
 } from './linkExtractor.js';
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('isPrivateOrRestrictedIp', () => {
 	it('detects loopback addresses', () => {
@@ -49,6 +52,7 @@ describe('extractProductFromUrl', () => {
 	});
 
 	it('extracts product from JSON-LD schema', async () => {
+		vi.spyOn(dns, 'lookup').mockResolvedValue({ address: '93.184.216.34', family: 4 });
 		const mockHtml = `
 			<!DOCTYPE html>
 			<html>

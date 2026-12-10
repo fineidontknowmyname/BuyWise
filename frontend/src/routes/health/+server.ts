@@ -5,5 +5,8 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ fetch }) => {
 	const health = await checkHealth(fetch, apiUrl());
-	return json(health, { status: isHealthy(health) ? 200 : 503 });
+	return json(health, {
+		status: isHealthy(health) ? 200 : 503,
+		headers: { 'Cache-Control': 'no-store' }
+	});
 };
