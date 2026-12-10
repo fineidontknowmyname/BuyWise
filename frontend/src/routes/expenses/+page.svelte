@@ -942,12 +942,12 @@
 	.modal-actions {
 		justify-content: flex-end;
 	}
-	@media (max-width: 1100px) {
+	@container workspace (max-width: 1100px) {
 		.expense-filters {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
-	@media (max-width: 800px) {
+	@container workspace (max-width: 800px) {
 		.import-layout {
 			grid-template-columns: minmax(0, 1fr);
 		}

@@ -1255,4 +1255,25 @@
 			width: 100%;
 		}
 	}
+	@container workspace (max-width: 900px) {
+		.budget-overview-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@container workspace (max-width: 480px) {
+		.budget-overview-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.budget-overview-grid > * {
+		min-width: 0;
+	}
+	.filter-chip {
+		min-height: var(--control-height);
+	}
+	@media (max-width: 640px) {
+		.search-box {
+			width: 100%;
+		}
+	}
 </style>

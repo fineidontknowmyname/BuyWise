@@ -419,6 +419,15 @@
 	}
 }
 
+@container workspace (max-width: 720px) {
+	.workbench .wb-entry {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.workbench .wb-entry > :first-child {
+		grid-column: 1 / -1;
+	}
+}
+
 .workbench .wb-fold > summary:focus-visible {
 	outline-offset: -4px;
 }

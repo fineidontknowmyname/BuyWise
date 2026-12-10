@@ -363,4 +363,17 @@
 			transform: rotate(360deg);
 		}
 	}
+	.nl-input-row,
+	.modal-footer {
+		flex-wrap: wrap;
+	}
+	.nl-input-row > input {
+		flex: 1 1 160px;
+		min-width: 0;
+	}
+	@media (max-width: 540px) {
+		.form-grid-2 {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 </style>

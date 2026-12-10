@@ -138,24 +138,23 @@
 		display: grid;
 		place-items: center;
 		padding: 1.25rem;
-		color: #0d0d0d;
-		background: #f4f4f2;
-		font-family: Geist, system-ui, sans-serif;
+		color: var(--foreground);
+		background: var(--background);
+		font-family: var(--font-body);
 	}
 	.card {
 		width: min(100%, 26rem);
-		padding: 2rem;
-		border: 1px solid #dadad6;
+		padding: clamp(1rem, 5vw, 2rem);
+		min-width: 0;
+		border: 1px solid var(--border);
 		border-radius: 22px;
-		background: #fff;
+		background: var(--surface);
 	}
 	.wordmark {
-		font:
-			600 1.2rem Inconsolata,
-			monospace;
+		font: 600 1.2rem var(--font-body);
 	}
 	.wordmark span {
-		color: #aca000;
+		color: var(--brand-dot);
 	}
 	h1 {
 		font-size: 1.75rem;
@@ -179,7 +178,7 @@
 	}
 	input {
 		width: 100%;
-		border: 1px solid #dadad6;
+		border: 1px solid var(--border);
 		padding: 0.5rem 0.65rem;
 		background: transparent;
 		color: inherit;
@@ -209,8 +208,8 @@
 	}
 	.primary {
 		border: 0;
-		background: #fff01f;
-		color: #0d0d0d;
+		background: var(--accent);
+		color: var(--accent-foreground);
 		font-weight: 600;
 	}
 	.switch {
@@ -232,19 +231,6 @@
 	:focus-visible {
 		outline: 2px solid currentColor;
 		outline-offset: 3px;
-	}
-	@media (prefers-color-scheme: dark) {
-		.auth {
-			background: #0b0b0b;
-			color: #f1f1ee;
-		}
-		.card {
-			background: #141414;
-		}
-		.card,
-		input {
-			border-color: #2a2a28;
-		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		button {

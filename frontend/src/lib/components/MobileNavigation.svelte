@@ -97,7 +97,9 @@
 			z-index: 45;
 			display: grid;
 			grid-template-columns: repeat(4, minmax(0, 1fr));
-			padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+			padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right))
+				calc(var(--space-2) + env(safe-area-inset-bottom))
+				max(var(--space-2), env(safe-area-inset-left));
 			border-top: 1px solid var(--border);
 			background: var(--surface);
 		}

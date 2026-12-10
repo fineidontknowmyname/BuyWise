@@ -618,12 +618,12 @@
 		overflow-wrap: anywhere;
 	}
 
-	@media (max-width: 850px) {
+	@container workspace (max-width: 850px) {
 		.overview-grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
-	@media (max-width: 700px) {
+	@container workspace (max-width: 700px) {
 		.summary-strip {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}

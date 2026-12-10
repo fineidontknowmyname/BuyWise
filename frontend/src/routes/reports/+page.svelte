@@ -296,7 +296,7 @@
 
 	.kpi-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 		gap: 16px;
 	}
 
@@ -430,7 +430,7 @@
 		gap: 24px;
 	}
 
-	@media (max-width: 900px) {
+	@container workspace (max-width: 900px) {
 		.reports-layout {
 			grid-template-columns: 1fr;
 		}
