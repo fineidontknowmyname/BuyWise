@@ -1,13 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDateTime } from '#lib/format.js';
 	import type { ActivityEvent } from '#lib/workspace.js';
 	let { events }: { events: ActivityEvent[] } = $props();
-	const clock = new Intl.DateTimeFormat('en-IN', {
-		dateStyle: 'medium',
-		timeStyle: 'short',
-		timeZone: 'Asia/Kolkata'
-	});
 </script>
 
 {#if !events.length}<p>No activity recorded here yet.</p>{:else}
@@ -40,9 +36,7 @@
 					{/if}
 					<p>{event.detail}</p>
 					<small
-						>{event.kind === 'ledger' ? 'Ledger' : 'History'} · {clock.format(
-							new Date(event.at)
-						)}</small
+						>{event.kind === 'ledger' ? 'Ledger' : 'History'} · {formatDateTime(event.at)}</small
 					>
 				</div>
 				{#if event.paise !== null}<strong>{formatRupees(event.paise)}</strong>{/if}

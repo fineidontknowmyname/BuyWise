@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDate } from '#lib/format.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -31,11 +32,7 @@
 	);
 
 	const displayDate = (date: string | null | undefined) =>
-		date
-			? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(
-					new Date(date + 'T12:00:00Z')
-				)
-			: 'Set a contribution';
+		date ? formatDate(date) : 'Set a contribution';
 </script>
 
 <svelte:head><title>{data.plan.goal.name} · Saving plan | BuyWise</title></svelte:head>

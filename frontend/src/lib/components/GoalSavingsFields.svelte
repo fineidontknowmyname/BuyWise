@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { reverseEmiDraft } from '#lib/reverseEmi.js';
 	import { formatRupees, parseRupees } from '#lib/money.js';
+	import { formatDate } from '#lib/format.js';
 	import type { Account } from '#lib/server/api.js';
 	import type { MoneyPlan } from '#lib/moneyPlan.js';
 	let {
@@ -77,11 +78,7 @@
 					>{/if}{/if}
 		</div>
 		{#if draft.completionDate}<div class="saving-preview">
-				<span>Estimated completion</span><strong
-					>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(
-						new Date(draft.completionDate + 'T12:00:00Z')
-					)}</strong
-				>
+				<span>Estimated completion</span><strong>{formatDate(draft.completionDate)}</strong>
 			</div>{/if}
 	{/if}
 	<p>

@@ -6,6 +6,8 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import PriceTimelineChart from '#lib/components/PriceTimelineChart.svelte';
 	import { formatRupees } from '#lib/money.js';
+	import { formatPercent } from '#lib/format.js';
+	import { formatDate } from '#lib/format.js';
 	import { parseRupees } from '#lib/money.js';
 	import {
 		applyDocumentDetails,
@@ -515,9 +517,9 @@
 
 						<div class="timestamp text-xs mt-1">
 							Last verified: {data.product.lastRetrievedAt
-								? new Date(data.product.lastRetrievedAt).toLocaleDateString()
+								? formatDate(data.product.lastRetrievedAt)
 								: data.product.updatedAt
-									? new Date(data.product.updatedAt).toLocaleDateString()
+									? formatDate(data.product.updatedAt)
 									: 'Recently'}
 						</div>
 					</div>
@@ -599,7 +601,9 @@
 								{formatRupees(originalPricePaise)}
 							</div>
 							{#if discountPercent > 0}
-								<span class="badge badge-accent text-xs font-bold">-{discountPercent}%</span>
+								<span class="badge badge-accent text-xs font-bold"
+									>-{formatPercent(discountPercent)}</span
+								>
 							{/if}
 						{/if}
 					</div>
@@ -642,7 +646,7 @@
 				<div class="metric-box">
 					<span class="metric-label">Savings Progress</span>
 					<div class="metric-val tabular-nums font-mono">
-						{savingsProgressPct}%
+						{formatPercent(savingsProgressPct)}
 					</div>
 					<div class="progress-track-sm">
 						<div class="progress-fill-sm" style="width: {savingsProgressPct}%;"></div>
@@ -785,9 +789,7 @@
 											<strong class="doc-name">{doc.filename}</strong>
 											<div class="doc-meta text-xs text-muted">
 												<span>Format: {doc.fileType.toUpperCase()}</span>
-												<span class="ml-2"
-													>Uploaded: {new Date(doc.createdAt).toLocaleDateString()}</span
-												>
+												<span class="ml-2">Uploaded: {formatDate(doc.createdAt)}</span>
 												{#if doc.summary && typeof doc.summary === 'object'}
 													<span class="ml-2"
 														>Imported: {doc.summary.importedObservations ??

@@ -43,12 +43,18 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		(a, b) => new Date(b.occurredOn).getTime() - new Date(a.occurredOn).getTime()
 	);
 
-	const totalLiquidPaise = accounts.reduce(
-		(acc: number, a: Account) => acc + Math.max(0, a.balancePaise),
-		0
-	);
+	const totalLiquidPaise = accounts.reduce((acc: number, a: Account) => acc + a.balancePaise, 0);
 
 	return {
+		accountsAvailable: accountsRes.ok,
+		goalsAvailable: goalsRes.ok,
+		loadIncomplete:
+			!accountsRes.ok ||
+			!budgetRes.ok ||
+			!goalsRes.ok ||
+			!productsRes.ok ||
+			!categoriesRes.ok ||
+			txResults.some((result) => !result.ok),
 		accounts,
 		categories,
 		totalLiquidPaise,

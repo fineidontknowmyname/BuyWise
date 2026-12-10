@@ -3,6 +3,7 @@ import { fail } from '@sveltejs/kit';
 import { apiRequest, type Account } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { parseRupees } from '#lib/money.js';
+import { todayInIndia } from '#lib/dates.js';
 import type { Actions, PageServerLoad } from './$types';
 
 type ProfileItem = {
@@ -76,10 +77,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		transfers: transfers.ok ? transfers.data : [],
 		error: !profile.ok ? profile.error.message : !transfers.ok ? transfers.error.message : null,
 		idempotencyKey: randomUUID(),
-		today: new Intl.DateTimeFormat('en-CA', {
-			timeZone: 'Asia/Kolkata',
-			dateStyle: 'short'
-		}).format(new Date())
+		today: todayInIndia()
 	};
 };
 

@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees, parseRupees } from '#lib/money.js';
+	import { formatDate } from '#lib/format.js';
 	import { reverseEmiDraft } from '#lib/reverseEmi.js';
 	import { calculateEMI, generateAmortizationSchedule } from '#lib/emi.js';
 	import type { PageProps } from './$types';
@@ -33,13 +34,7 @@
 			? Math.round(((draft.targetPaise - draft.remainingPaise) / draft.targetPaise) * 100)
 			: 0
 	);
-	const completion = $derived(
-		draft.completionDate
-			? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(
-					new Date(draft.completionDate + 'T12:00:00Z')
-				)
-			: null
-	);
+	const completion = $derived(draft.completionDate ? formatDate(draft.completionDate) : null);
 	const loan = $derived.by(() => {
 		const down = parseRupees(loanDown);
 		const charges = parseRupees(fee);

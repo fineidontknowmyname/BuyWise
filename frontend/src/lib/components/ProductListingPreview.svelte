@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatRupees } from '#lib/money.js';
+	import { formatDateTime } from '#lib/format.js';
 	import type { ProductListing } from '#lib/productListing.js';
 	let { listing }: { listing: ProductListing } = $props();
 </script>
@@ -18,11 +19,7 @@
 				{/if}
 				{#if listing.observedAt}
 					<p class="source">
-						{listing.source} · {new Intl.DateTimeFormat('en-IN', {
-							dateStyle: 'medium',
-							timeStyle: 'short',
-							timeZone: 'Asia/Kolkata'
-						}).format(new Date(listing.observedAt))} IST
+						{listing.source} · {formatDateTime(listing.observedAt)} IST
 					</p>
 				{/if}
 			</div>

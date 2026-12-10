@@ -1,3 +1,5 @@
+import { waitForService } from '#lib/readiness.js';
+
 export type ServiceState = 'up' | 'down' | 'unknown';
 
 export type HealthStatus = {
@@ -10,6 +12,7 @@ const timeoutMs = 2000;
 export async function checkHealth(fetchFn: typeof fetch, apiUrl: string): Promise<HealthStatus> {
 	try {
 		const response = await fetchFn(`${apiUrl}/readyz`, {
+			cache: 'no-store',
 			signal: AbortSignal.timeout(timeoutMs)
 		});
 		if (response.ok) {
@@ -26,4 +29,13 @@ export async function checkHealth(fetchFn: typeof fetch, apiUrl: string): Promis
 
 export function isHealthy(status: HealthStatus): boolean {
 	return status.api === 'up' && status.database === 'up';
+}
+
+export function waitForReadiness(
+	fetchFn: typeof fetch,
+	apiUrl: string,
+	signal?: AbortSignal,
+	budgetMs = 40_000
+): Promise<boolean> {
+	return waitForService(fetchFn, `${apiUrl}/readyz`, signal, budgetMs);
 }

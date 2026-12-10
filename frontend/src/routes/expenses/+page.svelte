@@ -14,6 +14,7 @@
 		Search
 	} from '@lucide/svelte';
 	import { formatRupees } from '#lib/money.js';
+	import { formatDate } from '#lib/format.js';
 	import {
 		maxExpenseFileBytes,
 		parseExpenseCSV,
@@ -120,14 +121,7 @@
 		}
 	}
 
-	function displayDate(value: string) {
-		return new Intl.DateTimeFormat('en-IN', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			timeZone: 'Asia/Kolkata'
-		}).format(new Date(value + 'T00:00:00Z'));
-	}
+	const displayDate = formatDate;
 	type Draft = {
 		accountId?: string;
 		categoryId?: string;

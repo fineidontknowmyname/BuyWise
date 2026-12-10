@@ -9,7 +9,7 @@ import {
 } from '#lib/server/api.js';
 import { apiUrl } from '#lib/server/config.js';
 import { checkHealth } from '#lib/server/health.js';
-import { currentMonth, todayInIndia } from '#lib/dates.js';
+import { currentMonth, todayInIndia, monthDayRanges } from '#lib/dates.js';
 import type { ActivityPage, Foundation } from '#lib/workspace.js';
 import type { PageServerLoad } from './$types';
 
@@ -75,10 +75,8 @@ export const load: PageServerLoad = async ({ fetch }) => {
 
 	let monthlyIncomePaise = 0;
 	let monthlyExpensePaise = 0;
-	const [year, month] = currentMonthPrefix.split('-').map(Number);
-	const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-	const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, index) => ({
-		label: `Days ${index * 7 + 1}â€“${Math.min(days, index * 7 + 7)}`,
+	const weeks = monthDayRanges(currentMonthPrefix).map(({ label }) => ({
+		label,
 		income: 0,
 		expenses: 0
 	}));

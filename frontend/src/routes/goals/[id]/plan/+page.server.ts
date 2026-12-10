@@ -156,7 +156,7 @@ export const actions = {
 		const status = field(form, 'status');
 		if (status === 'cancelled' && field(form, 'confirm') !== 'yes') {
 			return fail(400, {
-				error: 'Confirm that you want to cancel and release the goalâ€™s allocations.'
+				error: 'Confirm that you want to cancel and release the allocations for this goal.'
 			});
 		}
 		const result = await apiRequest(fetch, apiUrl(), path(params.id) + '/lifecycle', {

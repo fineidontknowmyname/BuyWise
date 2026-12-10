@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatRupees } from '#lib/money.js';
+	import { formatNumber } from '#lib/format.js';
 	import type { PriceObservation } from '#lib/server/api.js';
 	import { Calendar } from '@lucide/svelte';
 
@@ -128,7 +129,7 @@
 						font-size="10"
 						text-anchor="end"
 					>
-						₹{Math.round(yVal / 100).toLocaleString('en-IN')}
+						₹{formatNumber(Math.round(yVal / 100))}
 					</text>
 				{/each}
 

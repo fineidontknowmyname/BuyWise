@@ -3,6 +3,7 @@
 	import AssistantEvidence from '#lib/components/AssistantEvidence.svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupees } from '#lib/money.js';
+	import { formatPercent } from '#lib/format.js';
 	import { Sparkles, Wallet, PieChart, Target, ShieldCheck } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
@@ -40,7 +41,8 @@
 		try {
 			aiBriefingText = await askAssistant({ topic: 'budget' });
 		} catch (err) {
-			aiBriefingError = err instanceof Error ? err.message : 'The assistant is temporarily unavailable.';
+			aiBriefingError =
+				err instanceof Error ? err.message : 'The assistant is temporarily unavailable.';
 		} finally {
 			isGeneratingBriefing = false;
 		}
@@ -51,58 +53,66 @@
 	<header class="page-header">
 		<div>
 			<h1 class="page-title">Financial Reports</h1>
-			<p class="page-subtitle">
-				Review spending, budgets, and goal progress.
-			</p>
+			<p class="page-subtitle">Review spending, budgets, and goal progress.</p>
 		</div>
 	</header>
 
 	<!-- KPI Summary Row -->
+	{#if data.loadIncomplete}<p role="alert">
+			Some report figures are temporarily unavailable. Loaded records may be incomplete.
+		</p>{/if}
 	<div class="kpi-grid">
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Liquid Capital</span>
+				<span class="kpi-label">Net account balance</span>
 				<div class="kpi-icon-box bg-primary">
 					<Wallet size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{formatRupees(data.totalLiquidPaise)}</span>
+			<span class="kpi-val"
+				>{data.accountsAvailable ? formatRupees(data.totalLiquidPaise) : 'Unavailable'}</span
+			>
 			<span class="kpi-meta">Across {data.accounts.length} active account(s)</span>
 		</div>
 
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Monthly Spent</span>
+				<span class="kpi-label">Budgeted spending</span>
 				<div class="kpi-icon-box bg-warning">
 					<PieChart size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{formatRupees(totalSpentPaise)}</span>
-			<span class="kpi-meta">{budgetSpentPct}% of limit ({formatRupees(totalLimitPaise)})</span>
+			<span class="kpi-val">{data.budget ? formatRupees(totalSpentPaise) : 'Unavailable'}</span>
+			{#if data.budget}<span class="kpi-meta"
+					>{formatPercent(budgetSpentPct)} of limit ({formatRupees(totalLimitPaise)})</span
+				>{/if}
 		</div>
 
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Discretionary Surplus</span>
+				<span class="kpi-label">Unbudgeted spending</span>
 				<div class="kpi-icon-box bg-success">
 					<ShieldCheck size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{formatRupees(discretionarySurplus)}</span>
-			<span class="kpi-meta text-success">Unallocated buffer</span>
+			<span class="kpi-val">{data.budget ? formatRupees(discretionarySurplus) : 'Unavailable'}</span
+			>
+			<span class="kpi-meta">Recorded expenses outside category budgets</span>
 		</div>
 
 		<div class="card kpi-card">
 			<div class="kpi-top">
-				<span class="kpi-label">Goals Readiness</span>
+				<span class="kpi-label">Goal funding</span>
 				<div class="kpi-icon-box bg-info">
 					<Target size={18} />
 				</div>
 			</div>
-			<span class="kpi-val">{goalsReadinessPct}%</span>
-			<span class="kpi-meta"
-				>{formatRupees(totalGoalsSavedPaise)} of {formatRupees(totalGoalsTargetPaise)}</span
+			<span class="kpi-val"
+				>{data.goalsAvailable ? formatPercent(goalsReadinessPct) : 'Unavailable'}</span
 			>
+			{#if data.goalsAvailable}<span class="kpi-meta"
+					>{formatRupees(totalGoalsSavedPaise)} of {formatRupees(totalGoalsTargetPaise)}</span
+				>{/if}
 		</div>
 	</div>
 
@@ -151,9 +161,7 @@
 				{aiBriefingError}
 			</div>
 		{:else}
-			<p class="briefing-prompt-hint">
-				See how posted spending compares with your saved limits.
-			</p>
+			<p class="briefing-prompt-hint">See how posted spending compares with your saved limits.</p>
 		{/if}
 	</section>
 
@@ -190,12 +198,12 @@
 									<div
 										class="progress-bar-fill"
 										class:over-budget={isOver}
-										style="width: {linePct}%;"
+										style="width: {formatPercent(linePct)};"
 									></div>
 								</div>
 
 								<div class="line-footer">
-									<span class="line-pct">{linePct}% utilized</span>
+									<span class="line-pct">{formatPercent(linePct)} utilized</span>
 									{#if isOver}
 										<span class="text-danger font-bold"
 											>Exceeded by {formatRupees(line.spentPaise - line.limitPaise)}</span
@@ -243,12 +251,12 @@
 								</div>
 
 								<div class="progress-bar-bg">
-									<div class="progress-bar-fill" style="width: {gPct}%;"></div>
+									<div class="progress-bar-fill" style="width: {formatPercent(gPct)};"></div>
 								</div>
 
 								<div class="mini-footer">
 									<span>{formatRupees(goal.savedAmountPaise || 0)} saved</span>
-									<span class="font-bold">{gPct}%</span>
+									<span class="font-bold">{formatPercent(gPct)}</span>
 								</div>
 							</div>
 						{/each}
