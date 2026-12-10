@@ -65,8 +65,9 @@
 			</svg>
 		</div>
 		<p>
-			Solid line: recorded amounts.{#if targetPaise > 0}
-				Dashed line: target {formatRupees(targetPaise)}.{/if}
+			Solid line: recorded amounts.{#if targetPaise > 0}&nbsp; Dashed line: target {formatRupees(
+					targetPaise
+				)}.{/if}
 		</p>
 		{#if detail}<p aria-live="polite">
 				{formatDate(detail.date)} · {detail.label}:

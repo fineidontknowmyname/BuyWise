@@ -17,6 +17,9 @@
 	const chart = $derived(doughnutSegments(items ?? []));
 	let selected = $state<string | null>(null);
 	const detail = $derived(chart.segments.find((item) => item.id === selected));
+	function share(percent: number) {
+		return percent > 0 && percent < 0.1 ? '<0.1%' : formatPercent(percent);
+	}
 	function color(key: string) {
 		let hash = 0;
 		for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -45,10 +48,7 @@
 							stroke-dasharray={`${item.percent} ${100 - item.percent}`}
 							stroke-dashoffset={-item.offset}
 							transform="rotate(-90 60 60)"
-							><title
-								>{item.label}: {formatRupees(item.valuePaise)} ({formatPercent(
-									item.percent
-								)})</title
+							><title>{item.label}: {formatRupees(item.valuePaise)} ({share(item.percent)})</title
 							></circle
 						>
 					{/each}
@@ -62,12 +62,12 @@
 							type="button"
 							aria-pressed={selected === item.id}
 							onclick={() => (selected = selected === item.id ? null : item.id)}
-							title={`${item.label}: ${formatRupees(item.valuePaise)} (${formatPercent(item.percent)})`}
+							title={`${item.label}: ${formatRupees(item.valuePaise)} (${share(item.percent)})`}
 							><span class="swatch" style:background={color(item.id)}></span><span
 								>{item.label}</span
 							><strong
 								>{formatRupees(item.valuePaise)}
-								<small>{formatPercent(item.percent)}</small></strong
+								<small>{share(item.percent)}</small></strong
 							></button
 						>
 					</li>
@@ -75,9 +75,8 @@
 			</ul>
 		</div>
 		<p class="selection" aria-live="polite">
-			{#if detail}{detail.label}: {formatRupees(detail.valuePaise)} · {formatPercent(
-					detail.percent
-				)} of this total.{:else}Select a category to highlight its share.{/if}
+			{#if detail}{detail.label}: {formatRupees(detail.valuePaise)} · {share(detail.percent)} of this
+				total.{:else}Select a category to highlight its share.{/if}
 		</p>
 	{/if}
 </section>
